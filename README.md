@@ -8,6 +8,8 @@ Original retro arcade games that run in the browser. Each game is a single HTML 
 
 | Game | Style | Controls |
 |------|-------|----------|
+| [Hivestorm](games/hivestorm/) | Formation shooter: diving bugs, tractor-beam queens, double fighter, bonus flights | ← → move, Space fire, M music |
+| [Steel Horizon](games/steelhorizon/) | First-person vector tank battle with radar, missiles and saucers | ← → turn, ↑ ↓ forward / reverse, Space fire, M music |
 | [Starhold](games/starhold/) | Planet defence scroller: save colonists from snatchers on a wrapping world, with a scanner | ← → fly / turn, ↑ ↓ climb / dive, Space fire, X smart bomb, M music |
 | [Volt Rider](games/voltrider/) | Neon motorcycle racer: rival bikers fire back, checkpoints extend the clock | ← → steer, ↑ throttle, ↓ brake, Space fire, X boost |
 | [Deepline](games/deepline/) | Side-scrolling cave shooter with an acid techno soundtrack at 130 BPM | Arrows move, Space fire, X bomb, M music |
@@ -29,12 +31,14 @@ Tap the game to play (it goes full screen). Then:
 
 | Game | Moving finger |
 |------|---------------|
+| Hivestorm | Your fighter follows your finger's left/right motion. Plays upright too |
+| Steel Horizon | A stick: push up to drive, pull down to reverse, left/right to turn |
 | Starhold | A stick: left/right flies and turns you around, up/down climbs and dives |
 | Volt Rider | Finger down = throttle, drag left/right to steer, pull down to brake |
 | Deepline | The ship follows your finger's motion, so your finger never covers it |
 | Shardfield | Drag toward where you want to point; a long drag also thrusts |
 
-Landscape works best.
+Landscape works best (Hivestorm also plays upright).
 
 Keys are read by their position on the keyboard, so they work on any layout (US, French, Canadian French…). On an iPad with a keyboard attached, tap the screen once if the keys don't respond.
 

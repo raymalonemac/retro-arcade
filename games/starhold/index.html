@@ -1193,7 +1193,7 @@ function runGame() {
     }
     ctx.fillStyle = '#ffa53d';
     for (i = 0; i < Math.min(bombs, 9); i++) poly([[0, -5], [5, 0], [0, 5], [-5, 0]], left + 6 + i * 16, 88, 1, '#ffa53d', true);
-    var right = W - (T.on ? 96 : 26);                  // keep clear of the exit button on phones
+    var right = W - (T.on ? 130 : 26);                  // keep clear of the exit button on phones
     text('HI ' + String(hi).padStart(6, '0'), right, 40, 18, 'right', '#ffffff');
     if (mode === 'play') {
       text('WAVE ' + wave, right, 64, 18, 'right', '#9a6bff');
