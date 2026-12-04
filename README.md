@@ -8,6 +8,7 @@ Original retro arcade games that run in the browser. Each game is a single HTML 
 
 | Game | Style | Controls |
 |------|-------|----------|
+| [Starhold](games/starhold/) | Planet defence scroller: save colonists from snatchers on a wrapping world, with a scanner | ← → fly / turn, ↑ ↓ climb / dive, Space fire, X smart bomb, M music |
 | [Volt Rider](games/voltrider/) | Neon motorcycle racer: rival bikers fire back, checkpoints extend the clock | ← → steer, ↑ throttle, ↓ brake, Space fire, X boost |
 | [Deepline](games/deepline/) | Side-scrolling cave shooter with an acid techno soundtrack at 130 BPM | Arrows move, Space fire, X bomb, M music |
 | [Shardfield](games/shardfield/) | Vector rock shooter with a shield that drains | ← → rotate, ↑ thrust, Space fire, ↓ shield |
@@ -24,10 +25,11 @@ Tap the game to play (it goes full screen). Then:
 
 - **One finger** anywhere on the screen moves: drag it.
 - **A second finger** fires: tap it, or hold it down to keep firing.
-- Extra actions (Bomb, Shield, Boost, music) are small buttons at the bottom of the screen.
+- Extra actions (Bomb, Smart bomb, Shield, Boost, music) are small buttons at the bottom of the screen.
 
 | Game | Moving finger |
 |------|---------------|
+| Starhold | A stick: left/right flies and turns you around, up/down climbs and dives |
 | Volt Rider | Finger down = throttle, drag left/right to steer, pull down to brake |
 | Deepline | The ship follows your finger's motion, so your finger never covers it |
 | Shardfield | Drag toward where you want to point; a long drag also thrusts |

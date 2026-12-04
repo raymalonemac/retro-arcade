@@ -159,6 +159,15 @@
    --------------------------------------------------------------------- */
 var GAMES = [
   {
+    slug: 'starhold',
+    title: 'Starhold',
+    genre: 'Planet defence scroller',
+    color: '#9a6bff',
+    text: 'Patrol a planet that wraps around, with a long-range scanner to find the trouble. Snatchers carry colonists into the sky and turn into mutants if they make it. Shoot them down, catch whoever falls, and land to set them home. Smart bombs clear the screen.',
+    keys: ['\u2190 \u2192 fly / turn', '\u2191 \u2193 climb / dive', 'Space fire', 'X smart bomb', 'M music'],
+    preview: 'starhold'
+  },
+  {
     slug: 'voltrider',
     title: 'Volt Rider',
     genre: 'Neon motorcycle racer',
@@ -189,6 +198,35 @@ var GAMES = [
 
 /* ---------- card previews (small animated scenes) ---------- */
 var PREVIEWS = {
+  starhold: function (ctx, w, h, t) {
+    var g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#05030a'); g.addColorStop(1, '#1a0b33');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    for (var i = 0; i < 40; i++) {
+      var sx = ((i * 97 - t * (10 + (i % 3) * 12)) % w + w) % w;
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.2 + (i % 3) * 0.2) + ')'; ctx.fillRect(sx, (i * 53) % (h * 0.7), 2, 2);
+    }
+    var gy = h - 26;
+    function m(x) { var u = (x + t * 60) / 70; return 26 + 16 * Math.sin(u) + 10 * Math.sin(u * 2.3 + 1); }
+    ctx.strokeStyle = '#9a6bff'; ctx.lineWidth = 2; ctx.shadowColor = '#9a6bff'; ctx.shadowBlur = 8;
+    ctx.beginPath(); for (var x = 0; x <= w; x += 8) ctx[x ? 'lineTo' : 'moveTo'](x, gy - m(x)); ctx.stroke();
+    ctx.strokeStyle = '#3dffd0'; ctx.shadowColor = '#3dffd0';
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+    ctx.shadowBlur = 0;
+    var fx = ((w * 0.7 - t * 60) % w + w) % w, lift = (t * 18) % 90;       // a snatcher lifting a colonist
+    ctx.fillStyle = '#3dffd0'; ctx.fillRect(fx - 2, gy - 14 - lift, 4, 10); ctx.beginPath(); ctx.arc(fx, gy - 17 - lift, 3, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#b6ff3d'; ctx.shadowColor = '#b6ff3d'; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.moveTo(fx, gy - 52 - lift); ctx.lineTo(fx + 12, gy - 42 - lift); ctx.lineTo(fx + 9, gy - 32 - lift); ctx.lineTo(fx - 9, gy - 32 - lift); ctx.lineTo(fx - 12, gy - 42 - lift); ctx.fill();
+    ctx.shadowBlur = 0;
+    var sy = h * 0.42 + Math.sin(t * 1.4) * 14, shx = w * 0.25;
+    var bl = (t * 3) % 1;                                                  // laser bolt
+    ctx.fillStyle = '#3dffd0'; ctx.fillRect(shx + 20 + bl * w * 0.6, sy, w * 0.25, 2);
+    ctx.fillStyle = '#ff9a3d';
+    ctx.beginPath(); ctx.moveTo(shx - 12, sy - 3); ctx.lineTo(shx - 22 - Math.random() * 8, sy + 1); ctx.lineTo(shx - 12, sy + 5); ctx.fill();
+    ctx.fillStyle = '#eef2ff'; ctx.shadowColor = '#9a6bff'; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.moveTo(shx + 20, sy + 2); ctx.lineTo(shx + 6, sy - 4); ctx.lineTo(shx - 3, sy - 9); ctx.lineTo(shx - 11, sy - 9); ctx.lineTo(shx - 12, sy); ctx.lineTo(shx - 12, sy + 7); ctx.lineTo(shx + 10, sy + 6); ctx.fill();
+    ctx.shadowBlur = 0;
+  },
   voltrider: function (ctx, w, h, t) {
     var hz = h * 0.48;
     var g = ctx.createLinearGradient(0, 0, 0, hz);
