@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05020c">
+<meta name="description" content="Original retro arcade games that run in the browser. Designed by Ray Malone.">
+<title>RETRO//ARCADE</title>
+<style>
+  :root {
+    --bg: #05020c;
+    --ink: #f2ecff;
+    --dim: #8a7fa8;
+    --pink: #ff4fd8;
+    --cyan: #3dffd0;
+    --amber: #ffd27a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* background: perspective grid + stars */
+  #bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+
+  /* CRT overlay */
+  .crt {
+    pointer-events: none; position: fixed; inset: 0; z-index: 50;
+    background:
+      repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,0.22) 3px),
+      radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.65) 100%);
+    mix-blend-mode: multiply;
+  }
+
+  main {
+    position: relative; z-index: 1;
+    max-width: 1100px; margin: 0 auto;
+    padding: calc(40px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom));
+  }
+
+  header { text-align: center; margin-bottom: 44px; }
+  .title {
+    margin: 0;
+    font-size: clamp(38px, 9vw, 92px);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    color: #fff;
+    text-shadow:
+      0 0 6px #fff,
+      0 0 18px var(--pink),
+      0 0 42px var(--pink),
+      4px 4px 0 rgba(61, 255, 208, 0.55);
+    animation: flicker 6s infinite;
+  }
+  .title .sl { color: var(--cyan); text-shadow: 0 0 10px var(--cyan), 0 0 30px var(--cyan); }
+  @keyframes flicker {
+    0%, 92%, 100% { opacity: 1; }
+    93% { opacity: 0.55; } 94% { opacity: 1; } 96% { opacity: 0.7; } 97% { opacity: 1; }
+  }
+  .tag {
+    margin-top: 16px;
+    font-size: 13px; letter-spacing: 0.4em; text-transform: uppercase;
+    color: var(--amber);
+  }
+  .coin {
+    display: inline-block; margin-top: 22px;
+    font-size: 14px; letter-spacing: 0.3em; color: var(--ink);
+    animation: blink 1.1s steps(2, start) infinite;
+  }
+  @keyframes blink { to { visibility: hidden; } }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 26px;
+  }
+
+  .card {
+    position: relative;
+    display: flex; flex-direction: column;
+    background: rgba(12, 6, 26, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    overflow: hidden;
+    color: inherit; text-decoration: none;
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    outline: none;
+  }
+  .card:hover, .card.sel {
+    transform: translateY(-4px);
+    border-color: var(--c);
+    box-shadow: 0 0 0 1px var(--c), 0 0 34px -6px var(--c);
+  }
+  .card canvas { display: block; width: 100%; aspect-ratio: 16 / 10; background: #000; }
+  .card .body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .card h2 {
+    margin: 0; font-size: 22px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--c); text-shadow: 0 0 12px var(--c);
+  }
+  .card .genre { font-size: 11px; letter-spacing: 0.25em; text-transform: uppercase; color: var(--dim); }
+  .card p { margin: 4px 0 0; font-size: 13px; line-height: 1.6; color: #cfc6e6; }
+  .card .keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 10px; }
+  .card .keys span {
+    font-size: 11px; padding: 3px 7px; border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.18); color: var(--dim);
+  }
+  .card .play {
+    position: absolute; top: 12px; right: 12px;
+    font-size: 11px; letter-spacing: 0.25em; padding: 6px 10px; border-radius: 4px;
+    background: rgba(0, 0, 0, 0.6); border: 1px solid var(--c); color: var(--c);
+    opacity: 0; transition: opacity 0.18s ease;
+  }
+  .card:hover .play, .card.sel .play { opacity: 1; }
+
+  .card.soon { border-style: dashed; justify-content: center; align-items: center; min-height: 300px; text-align: center; }
+  .card.soon:hover { transform: none; box-shadow: none; border-color: rgba(255, 255, 255, 0.25); }
+  .card.soon .q { font-size: 64px; color: rgba(255, 255, 255, 0.15); }
+  .card.soon .t { font-size: 12px; letter-spacing: 0.3em; color: var(--dim); text-transform: uppercase; }
+
+  .help { margin-top: 34px; text-align: center; font-size: 12px; color: var(--dim); letter-spacing: 0.08em; line-height: 1.9; }
+  .help b { color: var(--ink); font-weight: 400; border: 1px solid var(--dim); border-radius: 3px; padding: 1px 6px; }
+  footer { margin-top: 40px; text-align: center; font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--dim); }
+  footer a { color: var(--dim); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .title, .coin { animation: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="crt"></div>
+
+<main>
+  <header>
+    <h1 class="title">RETRO<span class="sl">//</span>ARCADE</h1>
+    <div class="tag">Original games &middot; played in your browser</div>
+    <div class="coin">&#9654; SELECT A GAME</div>
+  </header>
+
+  <section class="grid" id="grid"></section>
+
+  <div class="help">
+    <b>&larr;</b> <b>&rarr;</b> choose &nbsp; <b>Enter</b> or <b>5</b> play &nbsp;&middot;&nbsp;
+    in a game: <b>5</b> coin (goes full screen) &nbsp; <b>1</b> start &nbsp; <b>Esc</b> exit full screen
+  </div>
+
+  <footer>Designed by Ray Malone &middot; <a href="https://github.com/raymalonemac/retro-arcade">Source on GitHub</a></footer>
+</main>
+
+<script>
+/* ---------------------------------------------------------------------
+   Game registry: add a new entry here when a new game lands in /games.
+   preview: name of a function in PREVIEWS that animates the card.
+   --------------------------------------------------------------------- */
+var GAMES = [
+  {
+    slug: 'deepline',
+    title: 'Deepline',
+    genre: 'Acid cave shooter',
+    color: '#ff4fd8',
+    text: 'Fly a narrowing cave through shifting neon sectors. Grab CROSS FIRE and STAR FIRE power-ups, bomb the turrets, and ride a 130 BPM acid techno soundtrack built from BASSLINER303 basslines.',
+    keys: ['Arrows move', 'Space fire', 'X bomb', 'M music'],
+    preview: 'deepline'
+  },
+  {
+    slug: 'shardfield',
+    title: 'Shardfield',
+    genre: 'Vector rock shooter',
+    color: '#3dffd0',
+    text: 'Glowing vector lines, splitting rocks, a saucer that shoots back and hunters that break apart and chase you. Hold the shield to bounce rocks away, but it drains fast.',
+    keys: ['← → rotate', '↑ thrust', 'Space fire', '↓ shield'],
+    preview: 'shardfield'
+  }
+];
+
+/* ---------- card previews (small animated scenes) ---------- */
+var PREVIEWS = {
+  deepline: function (ctx, w, h, t) {
+    var cols = [['#24103f', '#ff4fd8'], ['#0a2f30', '#3dffd0'], ['#331707', '#ffa53d'], ['#150a3a', '#9a6bff']];
+    var c = cols[Math.floor(t / 3) % cols.length];
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+    for (var i = 0; i < 40; i++) {
+      var sx = ((i * 97 - t * (20 + (i % 3) * 25)) % w + w) % w, sy = (i * 53) % h;
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.2 + (i % 3) * 0.2) + ')';
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    function top(x) { var u = (x + t * 90) / 60; return h * 0.2 + Math.sin(u) * h * 0.08 + Math.sin(u * 0.37) * h * 0.06; }
+    function bot(x) { var u = (x + t * 90) / 55; return h * 0.8 + Math.sin(u + 2) * h * 0.08 + Math.sin(u * 0.29) * h * 0.06; }
+    ctx.fillStyle = c[0];
+    ctx.beginPath(); ctx.moveTo(0, 0);
+    for (var x = 0; x <= w; x += 8) ctx.lineTo(x, top(x));
+    ctx.lineTo(w, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, h);
+    for (x = 0; x <= w; x += 8) ctx.lineTo(x, bot(x));
+    ctx.lineTo(w, h); ctx.fill();
+    ctx.strokeStyle = c[1]; ctx.lineWidth = 2; ctx.shadowColor = c[1]; ctx.shadowBlur = 8;
+    ctx.beginPath(); for (x = 0; x <= w; x += 8) ctx[x ? 'lineTo' : 'moveTo'](x, top(x)); ctx.stroke();
+    ctx.beginPath(); for (x = 0; x <= w; x += 8) ctx[x ? 'lineTo' : 'moveTo'](x, bot(x)); ctx.stroke();
+    ctx.shadowBlur = 0;
+    var sy2 = (top(w * 0.25) + bot(w * 0.25)) / 2 + Math.sin(t * 2) * 12, sx2 = w * 0.25;
+    for (i = 0; i < 4; i++) {                                         // lasers
+      var lx = sx2 + 20 + ((t * 420 + i * 70) % (w * 0.75));
+      ctx.fillStyle = '#fff'; ctx.fillRect(lx, sy2 - 1, 14, 2);
+    }
+    ctx.fillStyle = '#ff9a3d';
+    ctx.beginPath(); ctx.moveTo(sx2 - 9, sy2 - 3); ctx.lineTo(sx2 - 16 - Math.random() * 6, sy2); ctx.lineTo(sx2 - 9, sy2 + 3); ctx.fill();
+    ctx.fillStyle = '#eef6ff';
+    ctx.beginPath(); ctx.moveTo(sx2 + 14, sy2); ctx.lineTo(sx2 - 4, sy2 - 9); ctx.lineTo(sx2 - 8, sy2); ctx.lineTo(sx2 - 4, sy2 + 9); ctx.fill();
+  },
+  shardfield: function (ctx, w, h, t) {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(232,252,255,0.95)'; ctx.lineWidth = 1.6;
+    ctx.shadowColor = 'rgba(159,243,255,0.9)'; ctx.shadowBlur = 6;
+    var rocks = [[0.15, 0.25, 26, 0.3, 0.2], [0.8, 0.3, 20, -0.25, 0.3], [0.7, 0.78, 30, 0.2, -0.2], [0.25, 0.75, 14, -0.35, -0.25], [0.5, 0.15, 11, 0.4, 0.35]];
+    rocks.forEach(function (r, k) {
+      var x = ((r[0] * w + r[3] * 60 * t) % w + w) % w, y = ((r[1] * h + r[4] * 60 * t) % h + h) % h, rad = r[2] * w / 360;
+      ctx.beginPath();
+      for (var i = 0; i < 10; i++) {
+        var a = i / 10 * 6.283 + t * 0.4 * (k % 2 ? 1 : -1), m = 0.75 + 0.25 * Math.sin(i * 2.1 + k);
+        ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rad * m, y + Math.sin(a) * rad * m);
+      }
+      ctx.closePath(); ctx.stroke();
+    });
+    var a = t * 0.9, cx = w / 2, cy = h / 2;
+    function p(px, py) { return [cx + px * Math.cos(a) - py * Math.sin(a), cy + px * Math.sin(a) + py * Math.cos(a)]; }
+    var pts = [p(14, 0), p(-9, -8), p(-5, 0), p(-9, 8)];
+    ctx.beginPath(); pts.forEach(function (q, i) { ctx[i ? 'lineTo' : 'moveTo'](q[0], q[1]); }); ctx.closePath(); ctx.stroke();
+    if (Math.sin(t * 3) > 0.3) { ctx.beginPath(); ctx.arc(cx, cy, 20, 0, 6.283); ctx.stroke(); }
+    ctx.fillStyle = '#fff';
+    for (var i = 0; i < 3; i++) {
+      var d = ((t * 200 + i * 60) % 160) + 18;
+      ctx.fillRect(cx + Math.cos(a) * d - 1, cy + Math.sin(a) * d - 1, 3, 3);
+    }
+    ctx.shadowBlur = 0;
+  }
+};
+
+/* ---------- build cards ---------- */
+var grid = document.getElementById('grid');
+var cards = [];
+GAMES.forEach(function (g, i) {
+  var a = document.createElement('a');
+  a.className = 'card';
+  a.href = 'games/' + g.slug + '/';
+  a.style.setProperty('--c', g.color);
+  a.innerHTML =
+    '<canvas width="480" height="300"></canvas>' +
+    '<span class="play">&#9654; PLAY</span>' +
+    '<div class="body">' +
+      '<div class="genre">' + g.genre + '</div>' +
+      '<h2>' + g.title + '</h2>' +
+      '<p>' + g.text + '</p>' +
+      '<div class="keys">' + g.keys.map(function (k) { return '<span>' + k + '</span>'; }).join('') + '</div>' +
+    '</div>';
+  a.addEventListener('mouseenter', function () { select(i); });
+  grid.appendChild(a);
+  cards.push({ el: a, ctx: a.querySelector('canvas').getContext('2d'), game: g });
+});
+var soon = document.createElement('div');
+soon.className = 'card soon';
+soon.innerHTML = '<div class="q">?</div><div class="t">Next game loading&hellip;</div>';
+grid.appendChild(soon);
+
+/* ---------- keyboard selection ---------- */
+var sel = 0;
+function select(i) {
+  sel = (i + cards.length) % cards.length;
+  cards.forEach(function (c, k) { c.el.classList.toggle('sel', k === sel); });
+}
+select(0);
+addEventListener('keydown', function (e) {
+  if (e.code === 'ArrowRight' || e.code === 'ArrowDown') { select(sel + 1); e.preventDefault(); }
+  else if (e.code === 'ArrowLeft' || e.code === 'ArrowUp') { select(sel - 1); e.preventDefault(); }
+  else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'Digit5' || e.code === 'Numpad5') {
+    location.href = cards[sel].el.href; e.preventDefault();
+  }
+});
+
+/* ---------- background: synth grid + stars ---------- */
+var bg = document.getElementById('bg'), bctx = bg.getContext('2d');
+var stars = [];
+for (var s = 0; s < 140; s++) stars.push({ x: Math.random(), y: Math.random() * 0.55, z: Math.random() });
+function sizeBg() {
+  var d = Math.min(2, window.devicePixelRatio || 1);
+  bg.width = innerWidth * d; bg.height = innerHeight * d;
+  bctx.setTransform(d, 0, 0, d, 0, 0);
+}
+sizeBg(); addEventListener('resize', sizeBg);
+
+function drawBg(t) {
+  var w = innerWidth, h = innerHeight, hz = h * 0.58;
+  var sky = bctx.createLinearGradient(0, 0, 0, hz);
+  sky.addColorStop(0, '#05020c'); sky.addColorStop(1, '#1d0730');
+  bctx.fillStyle = sky; bctx.fillRect(0, 0, w, hz);
+  stars.forEach(function (st) {
+    var tw = 0.4 + 0.6 * Math.abs(Math.sin(t * (0.5 + st.z) + st.x * 20));
+    bctx.fillStyle = 'rgba(255,255,255,' + (tw * (0.3 + st.z * 0.7)).toFixed(2) + ')';
+    bctx.fillRect(st.x * w, st.y * h, st.z > 0.8 ? 2 : 1, st.z > 0.8 ? 2 : 1);
+  });
+  // horizon sun
+  var r = Math.min(w, h) * 0.16, sx = w / 2;
+  var sun = bctx.createLinearGradient(0, hz - r, 0, hz);
+  sun.addColorStop(0, '#ffd27a'); sun.addColorStop(1, '#ff4fd8');
+  bctx.save();
+  bctx.beginPath(); bctx.arc(sx, hz, r, Math.PI, 0); bctx.clip();
+  bctx.fillStyle = sun; bctx.fillRect(sx - r, hz - r, r * 2, r);
+  bctx.fillStyle = '#1d0730';
+  for (var k = 0; k < 6; k++) { var yy = hz - r * 0.12 - k * r * 0.14; bctx.fillRect(sx - r, yy, r * 2, 2 + k * 0.4); }
+  bctx.restore();
+  // floor
+  bctx.fillStyle = '#08020f'; bctx.fillRect(0, hz, w, h - hz);
+  bctx.strokeStyle = 'rgba(255,79,216,0.55)'; bctx.lineWidth = 1;
+  var off = (t * 0.6) % 1;
+  for (var i = 0; i < 18; i++) {
+    var z = (i + off) / 18, y = hz + (h - hz) * z * z;
+    bctx.globalAlpha = 0.15 + z * 0.85;
+    bctx.beginPath(); bctx.moveTo(0, y); bctx.lineTo(w, y); bctx.stroke();
+  }
+  bctx.globalAlpha = 1;
+  for (var j = -16; j <= 16; j++) {
+    bctx.beginPath(); bctx.moveTo(w / 2 + j * w * 0.02, hz); bctx.lineTo(w / 2 + j * w * 0.16, h); bctx.stroke();
+  }
+  var glow = bctx.createLinearGradient(0, hz - 30, 0, hz + 30);
+  glow.addColorStop(0, 'rgba(255,79,216,0)'); glow.addColorStop(0.5, 'rgba(255,79,216,0.35)'); glow.addColorStop(1, 'rgba(255,79,216,0)');
+  bctx.fillStyle = glow; bctx.fillRect(0, hz - 30, w, 60);
+}
+
+var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function loop(ms) {
+  var t = ms / 1000;
+  drawBg(reduce ? 0 : t);
+  cards.forEach(function (c) { PREVIEWS[c.game.preview](c.ctx, 480, 300, reduce ? 1 : t); });
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
