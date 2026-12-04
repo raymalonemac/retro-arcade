@@ -84,6 +84,34 @@
     font: inherit; font-size: 16px; line-height: 1; cursor: pointer; opacity: 0.6;
   }
   body.fs #fsx:hover { opacity: 1; }
+
+  /* Touch controls (phones and tablets): drag one finger to move, hold another to fire */
+  .tring, .tknob {
+    position: fixed; left: 0; top: 0; z-index: 13; pointer-events: none;
+    border-radius: 50%; opacity: 0; transition: opacity 0.12s;
+  }
+  .tring { width: 140px; height: 140px; margin: -70px 0 0 -70px; border: 1px solid var(--glow); }
+  .tknob { width: 56px; height: 56px; margin: -28px 0 0 -28px; border: 1px solid var(--glow); background: rgba(255, 255, 255, 0.12); }
+  .tring.show { opacity: 0.35; }
+  .tknob.show { opacity: 0.55; }
+  .tbar, .thelp { display: none; }
+  body.touch { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  body.touch .keys { display: none; }
+  body.touch .thelp { display: block; padding: 12px 16px 0; font-size: 12px; line-height: 1.8; color: var(--dim); text-align: center; letter-spacing: 0.05em; }
+  body.touch .tbar { display: flex; gap: 10px; justify-content: center; padding: 12px; }
+  .tb {
+    min-width: 64px; height: 40px; padding: 0 14px;
+    background: rgba(0, 0, 0, 0.45); border: 1px solid var(--dim); border-radius: 20px;
+    color: var(--glow); font: inherit; font-size: 12px; letter-spacing: 0.12em; opacity: 0.75;
+    -webkit-tap-highlight-color: transparent; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  .tb.on { background: rgba(255, 255, 255, 0.22); opacity: 1; }
+  body.fs .thelp { display: none; }
+  body.fs.touch .tbar {
+    position: fixed; z-index: 12; padding: 0; left: 50%; transform: translateX(-50%);
+    bottom: calc(10px + env(safe-area-inset-bottom));
+  }
 </style>
 </head>
 <body>
@@ -154,6 +182,106 @@ document.addEventListener('keydown', function (e) {
 }, true);
 document.getElementById('fsx').addEventListener('click', exitFS);
 
+/* ---------- touch controls (phones and tablets) ----------
+   First finger down anywhere on the game = move (drag it).
+   Any other finger down at the same time = fire (hold it down to keep firing).
+   A tap starts the game. Extra actions get small buttons. Keyboard play is unchanged. */
+function makeTouch(o) {
+  var T = { on: false, move: false, sx: 0, sy: 0, dx: 0, dy: 0 };
+  var R = o.radius || 70;                       // joystick reach, in screen pixels
+  var body = document.body, wrap = document.getElementById('wrap');
+  var ring = document.createElement('div'); ring.className = 'tring';
+  var knob = document.createElement('div'); knob.className = 'tknob';
+  if (!o.ring) ring.style.display = 'none';
+  body.appendChild(ring); body.appendChild(knob);
+
+  var help = document.createElement('div'); help.className = 'thelp';
+  help.innerHTML = o.help + '<br>Tap the game to play &middot; best in landscape';
+  var bar = document.createElement('div'); bar.className = 'tbar';
+  (o.buttons || []).forEach(function (b) {
+    var el = document.createElement('button');
+    el.type = 'button'; el.className = 'tb'; el.innerHTML = b.label;
+    function up() { if (b.hold && el.classList.contains('on')) { el.classList.remove('on'); b.hold(false); } }
+    el.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (o.wake) o.wake();
+      if (b.tap) b.tap();
+      if (b.hold) { el.classList.add('on'); b.hold(true); try { el.setPointerCapture(e.pointerId); } catch (x) {} }
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { el.addEventListener(ev, up); });
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    bar.appendChild(el);
+  });
+  wrap.parentNode.insertBefore(help, wrap.nextSibling);
+  wrap.parentNode.insertBefore(bar, wrap.nextSibling);
+
+  function enable() { if (!T.on) { T.on = true; body.classList.add('touch'); } }
+  if (window.matchMedia && matchMedia('(pointer: coarse)').matches) enable();
+
+  var moveId = null, ox = 0, oy = 0, lx = 0, ly = 0, firing = {}, nFire = 0, fireUntil = 0;
+  function inGame(e) { return body.classList.contains('fs') || wrap.contains(e.target); }
+  function place(el, x, y) { el.style.transform = 'translate(' + x + 'px,' + y + 'px)'; }
+  function endMove() {
+    moveId = null; T.move = false; T.sx = T.sy = 0;
+    ring.classList.remove('show'); knob.classList.remove('show');
+  }
+
+  document.addEventListener('pointerdown', function (e) {
+    if (e.pointerType !== 'touch') return;
+    enable();
+    if (e.target.closest && e.target.closest('button, a')) return;
+    if (!inGame(e)) return;
+    e.preventDefault();
+    if (o.wake) o.wake();
+    if (!o.playing()) { if (o.canStart()) o.start(); return; }   // tap to play
+    if (moveId === null) {
+      moveId = e.pointerId;
+      ox = lx = e.clientX; oy = ly = e.clientY; T.move = true; T.sx = T.sy = 0;
+      place(ring, ox, oy); place(knob, ox, oy);
+      ring.classList.add('show'); knob.classList.add('show');
+    } else if (!firing[e.pointerId]) {
+      firing[e.pointerId] = true; nFire++;
+      fireUntil = performance.now() + 150;          // a quick tap still fires at least once
+    }
+  }, { passive: false });
+
+  document.addEventListener('pointermove', function (e) {
+    if (e.pointerId !== moveId) return;
+    T.dx += e.clientX - lx; T.dy += e.clientY - ly;
+    lx = e.clientX; ly = e.clientY;
+    var vx = lx - ox, vy = ly - oy, m = Math.hypot(vx, vy);
+    if (m > R) { ox = lx - vx / m * R; oy = ly - vy / m * R; vx = lx - ox; vy = ly - oy; }   // the stick follows the finger
+    T.sx = vx; T.sy = vy;
+    place(ring, ox, oy); place(knob, lx, ly);
+  });
+
+  function lift(e) {
+    if (e.pointerType !== 'touch') return;
+    if (o.wake) o.wake();
+    if (e.pointerId === moveId) endMove();
+    else if (firing[e.pointerId]) { delete firing[e.pointerId]; nFire--; }
+  }
+  document.addEventListener('pointerup', lift);
+  document.addEventListener('pointercancel', lift);
+  addEventListener('blur', function () { endMove(); firing = {}; nFire = 0; });
+
+  // Keep the page from scrolling, zooming or showing the magnifier while playing.
+  document.addEventListener('touchmove', function (e) {
+    if (body.classList.contains('fs') || wrap.contains(e.target)) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+
+  T.firing = function () { return nFire > 0 || performance.now() < fireUntil; };
+  T.take = function () { var d = { dx: T.dx, dy: T.dy }; T.dx = T.dy = 0; return d; };
+  // Screen pixels -> canvas pixels (the canvas is drawn with object-fit: contain).
+  T.scale = function (cv) {
+    var r = cv.getBoundingClientRect();
+    var s = Math.min(r.width / cv.width, r.height / cv.height);
+    return s > 0 ? 1 / s : 1;
+  };
+  return T;
+}
+
 document.getElementById('core-note').innerHTML = '<a href="../../">&larr; Back to the arcade</a> &middot; Designed by Ray Malone';
 runGame();
 
@@ -206,6 +334,21 @@ function runGame() {
     if (k) { keys[k] = false; e.preventDefault(); }
   });
   addEventListener('blur', function () { for (var k in keys) keys[k] = false; });
+
+  // Phones and tablets: one finger is the handlebar. Drag left/right to steer; keeping it down is throttle,
+  // pulling it down brakes. Hold a second finger to fire.
+  var T = makeTouch({
+    help: 'Finger down = throttle, drag left/right to steer, pull down to brake &middot; hold a second finger down to fire',
+    ring: true,
+    wake: function () { ensureAudio(); },
+    playing: function () { return mode === 'play'; },
+    canStart: function () { return mode === 'attract' || overT < 3; },
+    start: function () { addCredit(); tryStart(); },
+    buttons: [
+      { label: 'BOOST', hold: function (d) { keys.boost = d; } },
+      { label: '&#9834;', tap: function () { toggleMute(); } }
+    ]
+  });
 
   /* ---------- audio: sfx ---------- */
   var ac = null, sfxBus = null, musBus = null, noiseBuf = null, muted = false;
@@ -775,17 +918,21 @@ function runGame() {
 
     /* steering + lean */
     var steer = (keys.left ? -1 : 0) + (keys.right ? 1 : 0);
+    var tBrake = T.move && T.sy > 40;
+    var tGas = T.move && !tBrake;
+    if (T.move && !steer) steer = Math.abs(T.sx) < 8 ? 0 : clamp(T.sx / 60, -1, 1);   // touch: analog steering
     playerX += steer * dx;
     playerX -= dx * pct * playerSeg.curve * CENTRIFUGAL;
     lean = lerp(lean, steer * 0.42 + playerSeg.curve * pct * 0.05, Math.min(1, dt * 8));
 
     /* throttle, brake, boost */
-    boosting = keys.boost && boostE > 0 && keys.up;
+    var gas = keys.up || tGas;
+    boosting = keys.boost && boostE > 0 && gas;
     boostAmt = lerp(boostAmt, boosting ? 1 : 0, Math.min(1, dt * 4));
     if (boosting) boostE = Math.max(0, boostE - 35 * dt); else boostE = Math.min(100, boostE + 7 * dt);
     var top = MAXSPEED * (boosting ? 1.35 : 1);
-    if (keys.up) speed += ACCEL * (boosting ? 1.8 : 1) * dt;
-    else if (keys.down) speed += BRAKE * dt;
+    if (gas) speed += ACCEL * (boosting ? 1.8 : 1) * dt;
+    else if (keys.down || tBrake) speed += BRAKE * dt;
     else speed += DECEL * dt;
     if (speed > top) speed = Math.max(top, speed - MAXSPEED * dt);
 
@@ -805,7 +952,7 @@ function runGame() {
 
     /* fire */
     fireCD -= dt;
-    if (keys.fire && fireCD <= 0) {
+    if ((keys.fire || T.firing()) && fireCD <= 0) {
       shots.push({ z: position + PLAYER_Z + 120, offset: playerX - 0.03, life: 1.2 });
       shots.push({ z: position + PLAYER_Z + 120, offset: playerX + 0.03, life: 1.2 });
       fireCD = 0.16; sfx.fire();
@@ -1460,10 +1607,10 @@ function runGame() {
       text('VOLT RIDER', W / 2, H * 0.32, 92, 'center', '#ffffff', 900);
       ctx.restore();
       text('NEON MOTORCYCLE RACER', W / 2, H * 0.32 + 34, 14, 'center', th.neon, 700);
-      if (Math.floor(blink * 2) % 2 === 0) text(credits ? 'PUSH 1 TO START' : 'INSERT COIN  (5)', W / 2, H * 0.32 + 86, 26, 'center', '#ffffff', 800);
-      text('← → STEER     ↑ THROTTLE     ↓ BRAKE     SPACE FIRE     X BOOST', W / 2, H * 0.32 + 122, 13, 'center', 'rgba(255,255,255,0.75)', 600);
+      if (Math.floor(blink * 2) % 2 === 0) text(T.on ? 'TAP TO PLAY' : credits ? 'PUSH 1 TO START' : 'INSERT COIN  (5)', W / 2, H * 0.32 + 86, 26, 'center', '#ffffff', 800);
+      text(T.on ? 'FINGER DOWN = THROTTLE     DRAG ← → STEER     PULL DOWN BRAKE     2ND FINGER FIRE' : '← → STEER     ↑ THROTTLE     ↓ BRAKE     SPACE FIRE     X BOOST', W / 2, H * 0.32 + 122, 13, 'center', 'rgba(255,255,255,0.75)', 600);
       text('DESIGNED BY RAY MALONE', W / 2, H * 0.32 + 148, 11, 'center', 'rgba(255,255,255,0.5)', 600);
-      text('KEYS NOT RESPONDING? CLICK OR TAP THE SCREEN ONCE', W / 2, H * 0.32 + 168, 10, 'center', 'rgba(255,255,255,0.35)', 600);
+      if (!T.on) text('KEYS NOT RESPONDING? CLICK OR TAP THE SCREEN ONCE', W / 2, H * 0.32 + 168, 10, 'center', 'rgba(255,255,255,0.35)', 600);
     }
   }
 
