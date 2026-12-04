@@ -159,6 +159,15 @@
    --------------------------------------------------------------------- */
 var GAMES = [
   {
+    slug: 'voltrider',
+    title: 'Volt Rider',
+    genre: 'Neon motorcycle racer',
+    color: '#ffa53d',
+    text: 'Race a motorcycle through a neon city at night. Rival bikers ride just ahead and fire back, so shoot them down, dodge their bolts, and reach each checkpoint before the clock runs out. Hit X to boost. Your 303 basslines are the soundtrack.',
+    keys: ['\u2190 \u2192 steer', '\u2191 throttle', '\u2193 brake', 'Space fire', 'X boost'],
+    preview: 'voltrider'
+  },
+  {
     slug: 'deepline',
     title: 'Deepline',
     genre: 'Acid cave shooter',
@@ -180,6 +189,45 @@ var GAMES = [
 
 /* ---------- card previews (small animated scenes) ---------- */
 var PREVIEWS = {
+  voltrider: function (ctx, w, h, t) {
+    var hz = h * 0.48;
+    var g = ctx.createLinearGradient(0, 0, 0, hz);
+    g.addColorStop(0, '#05010f'); g.addColorStop(1, '#6a0f5c');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, hz);
+    ctx.save(); ctx.beginPath(); ctx.arc(w / 2, hz - 10, h * 0.16, Math.PI, 0); ctx.clip();
+    var mg = ctx.createLinearGradient(0, hz - h * 0.26, 0, hz); mg.addColorStop(0, '#fff'); mg.addColorStop(1, '#ff4fd8');
+    ctx.fillStyle = mg; ctx.fillRect(0, 0, w, hz); ctx.restore();
+    for (var b = 0; b < 16; b++) {
+      var bx = (b * 37 - t * 12) % (w + 40); if (bx < -40) bx += w + 40;
+      var bh = 20 + (b * 53) % 60;
+      ctx.fillStyle = '#140428'; ctx.fillRect(bx, hz - bh, 28, bh);
+    }
+    ctx.fillStyle = '#0b0618'; ctx.fillRect(0, hz, w, h - hz);
+    var bend = Math.sin(t * 0.7) * 40;
+    for (var i = 0; i < 24; i++) {
+      var z0 = i / 24, z1 = (i + 1) / 24, y0 = hz + (h - hz) * z0 * z0, y1 = hz + (h - hz) * z1 * z1;
+      var c0 = w / 2 + bend * (1 - z0) * (1 - z0), c1 = w / 2 + bend * (1 - z1) * (1 - z1);
+      var w0 = 6 + z0 * z0 * w * 0.5, w1 = 6 + z1 * z1 * w * 0.5;
+      var stripe = Math.floor(i - t * 8) % 2 === 0;
+      ctx.fillStyle = stripe ? '#ff4fd8' : '#2a1035';
+      ctx.beginPath(); ctx.moveTo(c0 - w0 * 1.15, y0); ctx.lineTo(c0 + w0 * 1.15, y0); ctx.lineTo(c1 + w1 * 1.15, y1); ctx.lineTo(c1 - w1 * 1.15, y1); ctx.fill();
+      ctx.fillStyle = stripe ? '#1c1828' : '#201b2e';
+      ctx.beginPath(); ctx.moveTo(c0 - w0, y0); ctx.lineTo(c0 + w0, y0); ctx.lineTo(c1 + w1, y1); ctx.lineTo(c1 - w1, y1); ctx.fill();
+      if (stripe) { ctx.fillStyle = '#ffd27a'; ctx.fillRect(c0 - 1 - z0 * 2, y0, 2 + z0 * 4, y1 - y0); }
+    }
+    var x = w / 2 + Math.sin(t * 1.3) * 30, y = h - 6, u = 9, lean = Math.cos(t * 1.3) * 0.25;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(lean);
+    ctx.fillStyle = '#0a0a0e'; ctx.fillRect(-u * 0.3, -u * 1.2, u * 0.6, u * 1.2);
+    ctx.fillStyle = '#eef6ff'; ctx.fillRect(-u * 0.7, -u * 1.8, u * 1.4, u * 0.8);
+    ctx.fillStyle = '#ff3045'; ctx.fillRect(-u * 0.45, -u * 1.45, u * 0.9, u * 0.18);
+    ctx.fillStyle = '#1c2a4a'; ctx.fillRect(-u * 0.6, -u * 2.7, u * 1.2, u * 1.0);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -u * 3, u * 0.45, 0, 6.283); ctx.fill();
+    ctx.restore();
+    var vx = w / 2 - 40 + Math.sin(t * 0.9) * 50, vy = hz + (h - hz) * 0.3;
+    ctx.fillStyle = '#15151c'; ctx.fillRect(vx - 5, vy - 12, 10, 12);
+    ctx.fillStyle = '#ff2034'; ctx.fillRect(vx - 3, vy - 15, 6, 3);
+    if (Math.sin(t * 6) > 0.6) { ctx.fillStyle = '#ff2034'; ctx.beginPath(); ctx.arc(vx, vy + 30 + (t * 300 % 80), 3, 0, 6.283); ctx.fill(); }
+  },
   deepline: function (ctx, w, h, t) {
     var cols = [['#24103f', '#ff4fd8'], ['#0a2f30', '#3dffd0'], ['#331707', '#ffa53d'], ['#150a3a', '#9a6bff']];
     var c = cols[Math.floor(t / 3) % cols.length];
