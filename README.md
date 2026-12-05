@@ -8,6 +8,7 @@ Original retro arcade games that run in the browser. Each game is a single HTML 
 
 | Game | Style | Controls |
 |------|-------|----------|
+| [Tether](games/tether/) | Rope-cutting physics puzzle: feed the energy orb to BOLT the robot | Drag to cut (mouse or touch), tap to pop bubbles, R restart |
 | [Hivestorm](games/hivestorm/) | Formation shooter: diving bugs, tractor-beam queens, double fighter, bonus flights | ← → move, Space fire, M music |
 | [Steel Horizon](games/steelhorizon/) | First-person vector tank battle with radar, missiles and saucers | ← → turn, ↑ ↓ forward / reverse, Space fire, M music |
 | [Starhold](games/starhold/) | Planet defence scroller: save colonists from snatchers on a wrapping world, with a scanner | ← → fly / turn, ↑ ↓ climb / dive, Space fire, X smart bomb, M music |

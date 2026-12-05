@@ -159,6 +159,15 @@
    --------------------------------------------------------------------- */
 var GAMES = [
   {
+    slug: 'tether',
+    title: 'Tether',
+    genre: 'Rope-cutting physics puzzle',
+    color: '#19f7d8',
+    text: 'Swipe to cut the ropes and swing, drop and float a glowing energy orb into the mouth of BOLT, a hungry little robot. Bubbles, spikes, grab points and 12 levels with 3 sparks each. Mouse or touch.',
+    keys: ['Drag to cut', 'Tap bubble', 'R restart', 'M music'],
+    preview: 'tether'
+  },
+  {
     slug: 'hivestorm',
     title: 'Hivestorm',
     genre: 'Formation shooter',
@@ -216,6 +225,30 @@ var GAMES = [
 
 /* ---------- card previews (small animated scenes) ---------- */
 var PREVIEWS = {
+  tether: function (ctx, w, h, t) {
+    var g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#07061a'); g.addColorStop(1, '#120a2c');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    var ax = w * 0.5, ay = 18, len = h * 0.42, ang = Math.sin(t * 1.6) * 0.9;
+    var ox = ax + Math.sin(ang) * len, oy = ay + Math.cos(ang) * len;
+    ctx.strokeStyle = 'rgba(255,190,90,0.3)'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo((ax + ox) / 2, (ay + oy) / 2 + 10, ox, oy); ctx.stroke();
+    ctx.strokeStyle = '#ffe2a8'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo((ax + ox) / 2, (ay + oy) / 2 + 10, ox, oy); ctx.stroke();
+    ctx.fillStyle = '#9aa3b8'; ctx.beginPath(); ctx.arc(ax, ay, 6, 0, 6.283); ctx.fill();
+    var og = ctx.createRadialGradient(ox, oy, 0, ox, oy, 34); og.addColorStop(0, 'rgba(25,247,216,0.6)'); og.addColorStop(1, 'rgba(25,247,216,0)');
+    ctx.fillStyle = og; ctx.fillRect(ox - 34, oy - 34, 68, 68);
+    ctx.fillStyle = '#c8fff6'; ctx.beginPath(); ctx.arc(ox, oy, 11, 0, 6.283); ctx.fill();
+    [[w * 0.25, h * 0.55], [w * 0.75, h * 0.5]].forEach(function (s, i) {
+      ctx.fillStyle = '#ffd23d'; ctx.beginPath();
+      for (var k = 0; k < 8; k++) { var a = t + i + k * Math.PI / 4, r = k % 2 ? 4 : 10; ctx.lineTo(s[0] + Math.cos(a) * r, s[1] + Math.sin(a) * r); }
+      ctx.fill();
+    });
+    var bx = w * 0.5, by = h * 0.82;
+    ctx.fillStyle = '#5b3fd8'; ctx.beginPath(); ctx.moveTo(bx - 26, by - 26); ctx.lineTo(bx + 26, by - 26); ctx.lineTo(bx + 26, by + 22); ctx.lineTo(bx - 26, by + 22); ctx.fill();
+    ctx.fillStyle = '#0b0820'; ctx.fillRect(bx - 18, by - 19, 36, 16);
+    ctx.fillStyle = '#c8fff6'; ctx.beginPath(); ctx.arc(bx + Math.sin(ang) * 6, by - 11, 4, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#05030c'; ctx.fillRect(bx - 11, by + 4, 22, 4 + 8 * (0.5 + 0.5 * Math.sin(t * 3)));
+  },
   hivestorm: function (ctx, w, h, t) {
     ctx.fillStyle = '#05030a'; ctx.fillRect(0, 0, w, h);
     for (var i = 0; i < 50; i++) {
