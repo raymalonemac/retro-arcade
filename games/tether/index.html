@@ -137,7 +137,7 @@
     <span><b>Tilt</b>Swing ropes (← → on a computer)</span>
     <span><b>R</b>Restart</span>
     <span><b>L</b>Levels</span>
-    <span><b>M</b>Mute</span>
+    <span><b>M</b>Music on/off</span>
   </div>
 
   <footer id="core-note"></footer>
@@ -929,11 +929,10 @@ function runGame() {
   }
   function cardFor(i) { return ['LEVEL ' + (i + 1), LEVELS[i].name.toUpperCase()]; }
 
-  /* ---------- mute: silences everything (music + effects), remembered between visits ---------- */
+  /* ---------- music mute: turns the soundtrack off, sound effects stay on; remembered between visits ---------- */
   var soundOff = false;
   try { soundOff = localStorage.getItem('tether-mute') === '1'; } catch (e) {}
   function applyMute() {
-    if (sfxBus) sfxBus.gain.value = soundOff ? 0 : 1;
     if (musBus) musBus.gain.value = soundOff ? 0 : 0.38;
   }
   function toggleSound() {
@@ -941,7 +940,13 @@ function runGame() {
     try { localStorage.setItem('tether-mute', soundOff ? '1' : '0'); } catch (e) {}
     applyMute(); if (!soundOff) snd.click();
   }
-  function muteButton(x, y) { button('mute', x, y, 70, 56, soundOff ? '\uD83D\uDD07' : '\uD83D\uDD0A', soundOff ? '#9bbcbe' : '#13a596'); drawButton(buttons[buttons.length - 1]); }
+  function muteButton(x, y) {
+    button('mute', x, y, 70, 56, '\u266B', soundOff ? '#9bbcbe' : '#13a596'); drawButton(buttons[buttons.length - 1]);
+    if (soundOff) {                                   // slash through the note when the music is off
+      ctx.strokeStyle = '#e0466a'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x + 20, y + 44); ctx.lineTo(x + 50, y + 12); ctx.stroke();
+    }
+  }
 
   /* ---------- buttons (world coords) ---------- */
   var buttons = [];
