@@ -304,7 +304,7 @@ function runDemo() {
   function fit() {
     var r = host.getBoundingClientRect();
     var asp = r.width > 0 && r.height > 0 ? r.width / r.height : 4 / 3;
-    var nw = Math.round(H * Math.max(1.2, Math.min(asp, 2.2)));
+    var nw = Math.round(H * Math.max(0.45, Math.min(asp, 2.4)));   // any screen shape, tall or wide
     if (nw !== W) { W = nw; cv.width = W; cv.height = H; }
   }
   fit();
@@ -685,6 +685,7 @@ function runDemo() {
   function addCredit() { credits = Math.min(9, credits + 1); sfx.coin(); enterFS(); }
   function tryStart() {
     if (mode === 'play' || credits < 1) return;
+    enterFS();                                   // every game goes full screen as it starts
     credits--;
     score = 0; lives = 3; sector = 1; nextLife = 10000;
     lasers = []; bombs = []; foes = []; shells = []; parts = [];

@@ -113,6 +113,7 @@
     bottom: calc(10px + env(safe-area-inset-bottom));
   }
   #wrap { aspect-ratio: 3 / 4; max-width: 620px; }
+  body.fs #wrap { max-width: none; aspect-ratio: auto; }
   @media (max-width: 700px) { #wrap { aspect-ratio: 3 / 4; } }
 </style>
 </head>
@@ -295,7 +296,8 @@ runGame();
    catch it with a new rope.
    ===================================================================== */
 function runGame() {
-  var LW = 720, LH = 1000;                            // logical world size (portrait)
+  var LW = 720, LH = 1000;                            // world size: grows to the screen's shape
+  var LOX = 0, LOY = 0;                                // where the 720x1000 level sits inside it
   var host = document.getElementById('game');
   host.innerHTML = '';
   var cv = document.createElement('canvas');
@@ -309,6 +311,13 @@ function runGame() {
     DPR = Math.min(2, window.devicePixelRatio || 1);
     CW = Math.max(200, Math.round(r.width * DPR)); CH = Math.max(200, Math.round(r.height * DPR));
     if (cv.width !== CW || cv.height !== CH) { cv.width = CW; cv.height = CH; }
+    // the board fills the screen: wider screens get a wider world, taller ones a taller world
+    var asp = CW / CH;
+    if (asp > 0.72) { LH = 1000; LW = Math.min(2600, Math.round(1000 * asp)); }
+    else { LW = 720; LH = Math.min(2000, Math.round(720 / asp)); }
+    var nx = (LW - 720) / 2, ny = (LH - 1000) / 2;
+    if ((nx !== LOX || ny !== LOY) && typeof shiftWorld === 'function') shiftWorld(nx - LOX, ny - LOY);
+    LOX = nx; LOY = ny;
     S = Math.min(CW / LW, CH / LH); OX = (CW - LW * S) / 2; OY = (CH - LH * S) / 2;
   }
   fit();
@@ -662,6 +671,16 @@ function runGame() {
     ropes.push({ pts: pts, links: links, cut: false, fade: 1, node: !!fromNode });
   }
 
+  function shiftWorld(dx, dy) {
+    if (!P) return;
+    P.forEach(function (p) { p.x += dx; p.px += dx; p.y += dy; p.py += dy; });
+    (stars || []).forEach(function (o) { o.x += dx; o.y += dy; });
+    (bubbles || []).forEach(function (o) { o.x += dx; o.y += dy; });
+    (nodes || []).forEach(function (o) { o.x += dx; o.y += dy; });
+    (spikes || []).forEach(function (o) { o.x1 += dx; o.x2 += dx; o.y1 += dy; o.y2 += dy; });
+    (parts || []).forEach(function (o) { o.x += dx; o.y += dy; });
+    if (goal) { goal.x += dx; goal.y += dy; }
+  }
   function loadLevel(i) {
     level = i; var L = LEVELS[i];
     P = []; ropes = []; parts = []; trail = [];
@@ -673,6 +692,7 @@ function runGame() {
     spikes = (L.spikes || []).map(function (s) { return { x1: s[0], y1: s[1], x2: s[2], y2: s[3] }; });
     nodes = (L.nodes || []).map(function (n) { return { x: n[0], y: n[1], r: n[2], used: false, t: 0 }; });
     goal = { x: L.goal[0], y: L.goal[1] };
+    shiftWorld(LOX, LOY);                              // centre the level on this screen
     got = 0; eatT = 0; mouth = 0; state = 'play'; stateT = 0;
     sector = 1 + (i % 4);
   }
@@ -954,7 +974,7 @@ function runGame() {
   var dust = [];
   for (var di = 0; di < 40; di++) dust.push({ x: Math.random() * LW, y: Math.random() * LH, v: rnd(6, 22), p: Math.random() * 6, s: rnd(1, 2.6) });
   var bokeh = [];
-  for (var bi = 0; bi < 18; bi++) bokeh.push({ x: Math.random() * LW, y: Math.random() * LH, r: rnd(30, 110), c: ['#19f7d8', '#ff2bd6', '#7b5cff'][bi % 3], s: rnd(0.2, 0.6) });
+  for (var bi = 0; bi < 18; bi++) bokeh.push({ nx: Math.random(), ny: Math.random(), r: rnd(30, 110), c: ['#19f7d8', '#ff2bd6', '#7b5cff'][bi % 3], s: rnd(0.2, 0.6) });
 
   function drawBackground() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -964,6 +984,7 @@ function runGame() {
     var sx = shake > 0 ? rnd(-1, 1) * shake * 30 * S : 0, sy = shake > 0 ? rnd(-1, 1) * shake * 30 * S : 0;
     ctx.setTransform(S, 0, 0, S, OX + sx, OY + sy);
     bokeh.forEach(function (b) {
+      b.x = b.nx * LW; b.y = b.ny * LH;
       var y = (b.y + Math.sin(blink * b.s + b.x) * 20);
       glow(b.x, y, b.r, b.c, 0.07);
     });
@@ -1172,18 +1193,18 @@ function runGame() {
 
     if (state === 'title') {
       ctx.save(); ctx.shadowColor = '#19f7d8'; ctx.shadowBlur = 40;
-      text('TETHER', LW / 2, 230, 118, 'center', '#ffffff', 900); ctx.restore();
-      text('CUT THE LINE  ·  FEED THE BOT', LW / 2, 310, 20, 'center', '#19f7d8', 700);
-      drawBolt(LW / 2, 560, { x: Math.sin(blink), y: 0.3 }, 0.3 + 0.3 * Math.sin(blink * 2), 0);
-      if (Math.floor(blink * 2) % 2 === 0) text('TAP OR CLICK TO PLAY', LW / 2, 760, 28, 'center', '#ffffff', 800);
-      text('Swipe across ropes to cut · Tap a bubble to pop it', LW / 2, 820, 17, 'center', 'rgba(255,255,255,0.6)', 600);
-      text('DESIGNED BY RAY MALONE', LW / 2, 940, 14, 'center', 'rgba(255,255,255,0.4)', 700);
+      text('TETHER', (LOX + 360), LOY + 230, 118, 'center', '#ffffff', 900); ctx.restore();
+      text('CUT THE LINE  ·  FEED THE BOT', (LOX + 360), LOY + 310, 20, 'center', '#19f7d8', 700);
+      drawBolt((LOX + 360), LOY + 560, { x: Math.sin(blink), y: 0.3 }, 0.3 + 0.3 * Math.sin(blink * 2), 0);
+      if (Math.floor(blink * 2) % 2 === 0) text('TAP OR CLICK TO PLAY', (LOX + 360), LOY + 760, 28, 'center', '#ffffff', 800);
+      text('Swipe across ropes to cut · Tap a bubble to pop it', (LOX + 360), LOY + 820, 17, 'center', 'rgba(255,255,255,0.6)', 600);
+      text('DESIGNED BY RAY MALONE', (LOX + 360), LOY + 940, 14, 'center', 'rgba(255,255,255,0.4)', 700);
     } else if (state === 'select') {
-      text('SELECT LEVEL', LW / 2, 110, 46, 'center', '#ffffff', 900);
+      text('SELECT LEVEL', (LOX + 360), LOY + 110, 46, 'center', '#ffffff', 900);
       var total = best.reduce(function (a, b) { return a + (b || 0); }, 0);
-      text(total + ' / ' + LEVELS.length * 3 + ' SPARKS', LW / 2, 160, 18, 'center', '#ffd23d', 700);
+      text(total + ' / ' + LEVELS.length * 3 + ' SPARKS', (LOX + 360), LOY + 160, 18, 'center', '#ffd23d', 700);
       for (var i = 0; i < LEVELS.length; i++) {
-        var col = i % 3, row = Math.floor(i / 3), bx = 60 + col * 210, by = 220 + row * 175, open = unlocked(i);
+        var col = i % 3, row = Math.floor(i / 3), bx = LOX + 60 + col * 210, by = LOY + 220 + row * 175, open = unlocked(i);
         button('lv' + i, bx, by, 180, 150, '', open ? '#19f7d8' : '#555', open);
         drawButton(buttons[buttons.length - 1]);
         ctx.globalAlpha = open ? 1 : 0.35;
@@ -1207,8 +1228,8 @@ function runGame() {
       text('LEVEL ' + (level + 1), 40, 50, 22, 'left', '#ffffff', 900);
       text(LEVELS[level].name.toUpperCase(), 40, 78, 13, 'left', 'rgba(255,255,255,0.55)', 700);
       starRow(LW / 2, 56, got, 12);
-      button('retry', LW - 190, 26, 70, 56, '↻', '#19f7d8'); drawButton(buttons[buttons.length - 1]);
-      button('menu', LW - 106, 26, 70, 56, '☰', '#19f7d8'); drawButton(buttons[buttons.length - 1]);
+      button('retry', LW - 250, 26, 70, 56, '↻', '#19f7d8'); drawButton(buttons[buttons.length - 1]);
+      button('menu', LW - 166, 26, 70, 56, '☰', '#19f7d8'); drawButton(buttons[buttons.length - 1]);
 
       if (state === 'fail') {
         ctx.fillStyle = 'rgba(5,3,14,' + Math.min(0.5, stateT) + ')'; ctx.fillRect(0, 0, LW, LH);
@@ -1218,14 +1239,14 @@ function runGame() {
         var k = Math.min(1, (stateT - 0.7) * 3);
         ctx.fillStyle = 'rgba(5,3,14,' + 0.65 * k + ')'; ctx.fillRect(0, 0, LW, LH);
         ctx.globalAlpha = k;
-        ctx.fillStyle = 'rgba(16,10,40,0.92)'; rr(90, 300, 540, 400, 34); ctx.fill();
+        ctx.fillStyle = 'rgba(16,10,40,0.92)'; rr(LOX + 90, LOY + 300, 540, 400, 34); ctx.fill();
         ctx.strokeStyle = '#19f7d8'; ctx.lineWidth = 2; ctx.stroke();
         ctx.save(); ctx.shadowColor = '#19f7d8'; ctx.shadowBlur = 30;
-        text(got === 3 ? 'PERFECT!' : 'FED!', LW / 2, 380, 58, 'center', '#ffffff', 900); ctx.restore();
-        starRow(LW / 2, 470, got, 34);
-        button('retry', 130, 570, 130, 80, '↻', '#ffffff'); drawButton(buttons[buttons.length - 1]);
-        button('menu', 280, 570, 130, 80, '☰', '#ffffff'); drawButton(buttons[buttons.length - 1]);
-        button('next', 430, 570, 160, 80, level + 1 < LEVELS.length ? 'NEXT ▶' : 'DONE', '#19f7d8'); drawButton(buttons[buttons.length - 1]);
+        text(got === 3 ? 'PERFECT!' : 'FED!', LOX + 360, LOY + 380, 58, 'center', '#ffffff', 900); ctx.restore();
+        starRow(LOX + 360, LOY + 470, got, 34);
+        button('retry', LOX + 130, LOY + 570, 130, 80, '↻', '#ffffff'); drawButton(buttons[buttons.length - 1]);
+        button('menu', LOX + 280, LOY + 570, 130, 80, '☰', '#ffffff'); drawButton(buttons[buttons.length - 1]);
+        button('next', LOX + 430, LOY + 570, 160, 80, level + 1 < LEVELS.length ? 'NEXT ▶' : 'DONE', '#19f7d8'); drawButton(buttons[buttons.length - 1]);
         ctx.globalAlpha = 1;
       }
     }
