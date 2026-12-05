@@ -1303,23 +1303,23 @@ function runGame() {
     ctx.save();
     // shadow + glow
     ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(x, y + 56 - bob, 52, 10, 0, 0, 6.283); ctx.fill();
-    glow(x, y, 110, '#19c8c0', 0.22);
+    glow(x, y, 110, '#7b5cff', 0.22);
     // feet
-    ctx.fillStyle = '#0b4f58'; rr(x - 40, y + 38, 26, 14, 6); ctx.fill(); rr(x + 14, y + 38, 26, 14, 6); ctx.fill();
+    ctx.fillStyle = '#2a1f66'; rr(x - 40, y + 38, 26, 14, 6); ctx.fill(); rr(x + 14, y + 38, 26, 14, 6); ctx.fill();
     // antenna
     ctx.strokeStyle = '#9aa3b8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y - 50); ctx.quadraticCurveTo(x + 6, y - 66, x + 2, y - 78); ctx.stroke();
     var ap = 0.5 + 0.5 * Math.sin(blink * 5);
-    glow(x + 2, y - 80, 18, '#ffb02e', 0.5 + ap * 0.4);
-    ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(x + 2, y - 80, 5, 0, 6.283); ctx.fill();
+    glow(x + 2, y - 80, 18, '#ff2bd6', 0.5 + ap * 0.4);
+    ctx.fillStyle = '#ff9bf0'; ctx.beginPath(); ctx.arc(x + 2, y - 80, 5, 0, 6.283); ctx.fill();
     // body
     var g = ctx.createLinearGradient(x - 50, y - 50, x + 50, y + 44);
-    g.addColorStop(0, '#8ff5e8'); g.addColorStop(0.55, '#19b3b1'); g.addColorStop(1, '#0a5f6b');
+    g.addColorStop(0, '#9c86ff'); g.addColorStop(0.55, '#5b3fd8'); g.addColorStop(1, '#2a1a7a');
     shadowOn(26, 14); ctx.fillStyle = g; rr(x - 52, y - 52, 104, 96, 30); ctx.fill(); shadowOff();
     var sh = ctx.createLinearGradient(x, y - 52, x, y - 10); sh.addColorStop(0, 'rgba(255,255,255,0.35)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = sh; rr(x - 44, y - 48, 88, 34, 22); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2; rr(x - 49, y - 49, 98, 90, 28); ctx.stroke();
     // side bolts
-    ctx.fillStyle = '#c4f6ef';
+    ctx.fillStyle = '#c9c2ff';
     ctx.beginPath(); ctx.arc(x - 52, y - 4, 7, 0, 6.283); ctx.fill(); ctx.beginPath(); ctx.arc(x + 52, y - 4, 7, 0, 6.283); ctx.fill();
     // visor
     ctx.fillStyle = '#0b0820'; rr(x - 38, y - 38, 76, 40, 18); ctx.fill();
@@ -1334,8 +1334,8 @@ function runGame() {
     // hatch mouth
     var mh = 4 + open * 26;
     ctx.fillStyle = '#05030c'; rr(x - 24, y + 10, 48, mh, Math.min(10, mh / 2)); ctx.fill();
-    if (open > 0.2) glow(x, y + 10 + mh / 2, 30 * open, '#ff8a6b', 0.4 * open);
-    ctx.fillStyle = '#c4f6ef'; rr(x - 26, y + 6, 52, 6, 3); ctx.fill();
+    if (open > 0.2) glow(x, y + 10 + mh / 2, 30 * open, '#ff2bd6', 0.4 * open);
+    ctx.fillStyle = '#c9c2ff'; rr(x - 26, y + 6, 52, 6, 3); ctx.fill();
     ctx.restore();
   }
 
