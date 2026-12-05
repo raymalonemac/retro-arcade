@@ -61,3 +61,12 @@ Then open http://localhost:8000.
 ---
 
 Designed by Ray Malone
+
+## High scores and stats
+
+Every game (except Tether, a puzzle) keeps a classic 3-letter TOP 5 with each player's country flag,
+shown on the title screen. `stats.html` shows plays per game, countries, the last 30 days and the hall of fame.
+
+- `shared/scores.js` is loaded by every game; `shared/config.js` holds the score server address.
+- The score server is a free Cloudflare Worker with a D1 database: see `worker/README.md`.
+- Until the server is connected, each device keeps its own TOP 5.

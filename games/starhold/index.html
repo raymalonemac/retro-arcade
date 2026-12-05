@@ -1272,8 +1272,11 @@ function runGame() {
     draw();
     requestAnimationFrame(frame);
   }
+  window.__arcadeState = function () { return { mode: mode, score: score }; };   // for shared/scores.js (high scores + play counts)
   requestAnimationFrame(frame);
 }
 </script>
+<script src="../../shared/config.js"></script>
+<script src="../../shared/scores.js" data-game="starhold"></script>
 </body>
 </html>
