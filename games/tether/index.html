@@ -173,6 +173,16 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } ca
 addEventListener('pagehide', function () { try { if (window.__ac) window.__ac.close(); } catch (e) {} });
 addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
 
+/* Browsers only allow full screen after a finished tap or click, so if a game started on a
+   touch and the screen isn't full yet, try again as the finger lifts. */
+function retryFS() {
+  if (!document.body.classList.contains('fs')) return;
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  var el = document.documentElement, rf = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (rf) { try { var p = rf.call(el); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+}
+['touchend', 'click', 'keyup'].forEach(function (ev) { document.addEventListener(ev, retryFS, true); });
+
 function enterFS() {
   if (document.body.classList.contains('fs')) return;
   document.body.classList.add('fs');           // CSS full-window mode (works everywhere, incl. iPhone)

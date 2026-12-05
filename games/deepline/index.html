@@ -165,6 +165,16 @@ try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } ca
 addEventListener('pagehide', function () { try { if (window.__ac) window.__ac.close(); } catch (e) {} });
 addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
 
+/* Browsers only allow full screen after a finished tap or click, so if a game started on a
+   touch and the screen isn't full yet, try again as the finger lifts. */
+function retryFS() {
+  if (!document.body.classList.contains('fs')) return;
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  var el = document.documentElement, rf = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (rf) { try { var p = rf.call(el); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+}
+['touchend', 'click', 'keyup'].forEach(function (ev) { document.addEventListener(ev, retryFS, true); });
+
 function enterFS() {
   if (document.body.classList.contains('fs')) return;
   document.body.classList.add('fs');           // CSS full-window mode (works everywhere, incl. iPhone)
@@ -240,6 +250,10 @@ function makeTouch(o) {
   }
 
   document.addEventListener('pointerdown', function (e) {
+    // a mouse click on the game starts it too (and goes full screen)
+    if (e.pointerType === 'mouse' && e.button === 0 && !(e.target.closest && e.target.closest('button, a')) && inGame(e) && !o.playing() && o.canStart()) {
+      if (o.wake) o.wake(); o.start(); return;
+    }
     if (e.pointerType !== 'touch') return;
     enable();
     if (e.target.closest && e.target.closest('button, a')) return;
@@ -738,6 +752,59 @@ function runDemo() {
     ship = null; lives--; respawn = 2.4;
   }
 
+  /* ---------- little 3D renderer for enemies: rotating, lit, shaded polyhedra ---------- */
+  var ENEMY_COLORS = ['#b6ff3d', '#ff6bd5', '#5fe8ff', '#ffb02e', '#ff4f5e', '#9a6bff', '#3dffd0', '#ffe14f'];
+  function pickColor() { return ENEMY_COLORS[(Math.random() * ENEMY_COLORS.length) | 0]; }
+  var PHI = 1.618;
+  var SHAPES = {
+    octa:  { v: [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]], f: [[0,2,4],[2,1,4],[1,3,4],[3,0,4],[2,0,5],[1,2,5],[3,1,5],[0,3,5]] },
+    cube:  { v: [[-.7,-.7,-.7],[.7,-.7,-.7],[.7,.7,-.7],[-.7,.7,-.7],[-.7,-.7,.7],[.7,-.7,.7],[.7,.7,.7],[-.7,.7,.7]], f: [[0,1,2,3],[4,5,6,7],[0,4,7,3],[1,5,6,2],[3,2,6,7],[0,1,5,4]] },
+    tetra: { v: [[.8,.8,.8],[-.8,-.8,.8],[-.8,.8,-.8],[.8,-.8,-.8]], f: [[0,1,2],[0,3,1],[0,2,3],[1,3,2]] },
+    gem:   (function () { var v = [], f = [], i; for (i = 0; i < 6; i++) v.push([Math.cos(i * 1.047) * .75, 0, Math.sin(i * 1.047) * .75]); v.push([0, -1.3, 0]); v.push([0, 1.3, 0]);
+             for (i = 0; i < 6; i++) { f.push([i, (i + 1) % 6, 6]); f.push([(i + 1) % 6, i, 7]); } return { v: v, f: f }; })(),
+    ico:   (function () { var t = PHI, v = [[-1,t,0],[1,t,0],[-1,-t,0],[1,-t,0],[0,-1,t],[0,1,t],[0,-1,-t],[0,1,-t],[t,0,-1],[t,0,1],[-t,0,-1],[-t,0,1]].map(function (p) { var l = Math.hypot(p[0], p[1], p[2]); return [p[0] / l, p[1] / l, p[2] / l]; });
+             return { v: v, f: [[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]] }; })()
+  };
+  var LIGHT = (function () { var l = [-0.45, -0.65, 0.62], m = Math.hypot(l[0], l[1], l[2]); return [l[0] / m, l[1] / m, l[2] / m]; })();
+  function rot3(p, rx, ry, rz) {
+    var x = p[0], y = p[1], z = p[2], c, s2, t;
+    c = Math.cos(rx); s2 = Math.sin(rx); t = y * c - z * s2; z = y * s2 + z * c; y = t;
+    c = Math.cos(ry); s2 = Math.sin(ry); t = x * c + z * s2; z = -x * s2 + z * c; x = t;
+    c = Math.cos(rz); s2 = Math.sin(rz); t = x * c - y * s2; y = x * s2 + y * c; x = t;
+    return [x, y, z];
+  }
+  function shadeHex(h, k) {      // k < 1 darker, k > 1 toward white
+    var r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16);
+    if (k <= 1) { r *= k; g *= k; b *= k; } else { var w = Math.min(1, k - 1); r += (255 - r) * w; g += (255 - g) * w; b += (255 - b) * w; }
+    return 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')';
+  }
+  function draw3D(x, y, size, shape, rx, ry, rz, color, sy, flash) {
+    var S = SHAPES[shape], sc = sy || 1;
+    var P = S.v.map(function (v) { var r = rot3(v, rx, ry, rz); var k = 1 + r[2] * 0.12; return [x + r[0] * size * k, y + r[1] * size * k * sc, r[2], r]; });
+    var faces = S.f.map(function (f) {
+      var a = P[f[0]][3], b = P[f[1]][3], c = P[f[2]][3];
+      var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, m = Math.hypot(nx, ny, nz) || 1;
+      var cx = 0, cy = 0, cz = 0; f.forEach(function (i) { cx += P[i][3][0]; cy += P[i][3][1]; cz += P[i][3][2]; });
+      if (nx * cx + ny * cy + nz * cz < 0) { nx = -nx; ny = -ny; nz = -nz; }      // make normals point outward
+      var lit = (nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / m;
+      return { f: f, z: cz / f.length, nz: nz / m, lit: lit };
+    }).sort(function (a, b) { return a.z - b.z; });
+    ctx.save();
+    ctx.shadowColor = color; ctx.shadowBlur = Math.min(18, size * 0.9);
+    faces.forEach(function (fc) {
+      if (fc.nz < -0.05) return;                                  // facing away
+      var k = 0.32 + 0.9 * Math.max(0, fc.lit) + (fc.lit > 0.85 ? 0.35 : 0);
+      ctx.fillStyle = flash ? '#ffffff' : shadeHex(color, k);
+      ctx.beginPath();
+      fc.f.forEach(function (i, n) { if (n) ctx.lineTo(P[i][0], P[i][1]); else ctx.moveTo(P[i][0], P[i][1]); });
+      ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1; ctx.stroke();
+    });
+    ctx.restore();
+  }
+
   var FOE = {
     wisp:   { r: 15, hp: 1, pts: 100, color: '#b6ff3d' },
     mine:   { r: 15, hp: 2, pts: 50,  color: '#ffe14f' },
@@ -747,21 +814,21 @@ function runDemo() {
   function spawn(type) {
     var x = W + 30, s = surf(x);
     if (type === 'wisp') {
-      var b = rnd(s.top + 70, s.bot - 70);
-      for (var i = 0; i < 4; i++) foes.push({ t: 'wisp', x: x + i * 46, y: b, base: b, ph: i * 0.7, hp: 1 });
+      var b = rnd(s.top + 70, s.bot - 70), gc = pickColor(), gs = ['octa', 'tetra', 'cube', 'gem'][(Math.random() * 4) | 0];
+      for (var i = 0; i < 4; i++) foes.push({ t: 'wisp', x: x + i * 46, y: b, base: b, ph: i * 0.7, hp: 1, col: gc, shape: gs, spin: rnd(1.5, 3) });
     } else if (type === 'mine') {
-      foes.push({ t: 'mine', x: x, y: rnd(s.top + 60, s.bot - 60), hp: 2, ph: 0 });
+      foes.push({ t: 'mine', x: x, y: rnd(s.top + 60, s.bot - 60), hp: 2, ph: 0, col: pickColor() });
     } else if (type === 'turret') {
-      foes.push({ t: 'turret', x: x, y: s.bot, hp: 1, cd: rnd(0.6, 1.6) });
+      foes.push({ t: 'turret', x: x, y: s.bot, hp: 1, cd: rnd(0.6, 1.6), col: pickColor() });
     } else if (type === 'spike') {
-      foes.push({ t: 'spike', x: x, y: s.top, hp: 1, drop: false, vy: 0 });
+      foes.push({ t: 'spike', x: x, y: s.top, hp: 1, drop: false, vy: 0, col: pickColor(), ph: rnd(0, 6) });
     }
   }
   function damage(f, n) {
     f.hp -= n;
-    if (f.hp > 0) { sfx.hit(); return false; }
+    if (f.hp > 0) { sfx.hit(); f.flash = 0.08; return false; }
     addScore(FOE[f.t].pts);
-    burst(f.x, f.y, 16, 200, FOE[f.t].color);
+    burst(f.x, f.y, 16, 200, f.col || FOE[f.t].color);
     sfx.boom(1);
     return true;
   }
@@ -862,10 +929,11 @@ function runDemo() {
       tObjs.push({ k: 'pow', kind: Math.random() < 0.5 ? 'cross' : 'star', x: rnd(-0.5, 0.5), y: rnd(-0.5, 0.5), z: z, r: 0.16, t: 0 });
     } else if (r < 0.40) {
       var a = rnd(0, 6.283), m = rnd(0, 0.6);
-      tObjs.push({ k: 'orb', x: Math.cos(a) * m, y: Math.sin(a) * m, z: z, r: 0.17, hp: 2, t: 0 });
+      tObjs.push({ k: 'orb', x: Math.cos(a) * m, y: Math.sin(a) * m, z: z, r: 0.17, hp: 2, t: 0, col: pickColor(), shape: Math.random() < 0.5 ? 'ico' : 'cube' });
     } else if (r < 0.65) {
       var rad = rnd(0.3, 0.6), ph = rnd(0, 6.283);
-      for (var i = 0; i < 3; i++) tObjs.push({ k: 'drone', ph: ph + i * 2.09, rad: rad, x: 0, y: 0, z: z + i * 0.9, r: 0.13, hp: 1, t: 0 });
+      var dc = pickColor(), dsh = Math.random() < 0.5 ? 'tetra' : 'octa';
+      for (var i = 0; i < 3; i++) tObjs.push({ k: 'drone', ph: ph + i * 2.09, rad: rad, x: 0, y: 0, z: z + i * 0.9, r: 0.13, hp: 1, t: 0, col: dc, shape: dsh });
     } else if (r < 0.88) {
       tObjs.push({ k: 'bar', a: rnd(0, Math.PI), spin: rnd(-0.7, 0.7), z: z, t: 0 });
     } else {
@@ -951,7 +1019,7 @@ function runDemo() {
         tObjs = tObjs.filter(function (o) {
           if (o.z < 14 && (o.k === 'orb' || o.k === 'drone')) {
             var p = proj(o.x, o.y, o.z);
-            burst(p.x, p.y, 14, 220, o.k === 'orb' ? '#ffe14f' : '#b6ff3d');
+            burst(p.x, p.y, 14, 220, o.col || (o.k === 'orb' ? '#ffe14f' : '#b6ff3d'));
             addScore(o.k === 'orb' ? 150 : 100);
             return false;
           }
@@ -1058,18 +1126,9 @@ function runDemo() {
       ctx.globalAlpha = Math.min(1, 1.6 * (1 - o.z / TZ_FAR));
       var p = proj(o.x || 0, o.y || 0, o.z), s = p.s;
       if (o.k === 'orb') {
-        ctx.fillStyle = o.hp > 1 ? '#ffe14f' : '#ff8a3d';
-        ctx.beginPath(); ctx.arc(p.x, p.y, o.r * s * 0.7, 0, 6.283); ctx.fill();
-        ctx.strokeStyle = '#ffe14f'; ctx.lineWidth = Math.max(1, o.r * s * 0.15);
-        for (var q = 0; q < 8; q++) {
-          var aa = q / 8 * 6.283 + o.t * 2;
-          ctx.beginPath(); ctx.moveTo(p.x + Math.cos(aa) * o.r * s * 0.7, p.y + Math.sin(aa) * o.r * s * 0.7);
-          ctx.lineTo(p.x + Math.cos(aa) * o.r * s * 1.15, p.y + Math.sin(aa) * o.r * s * 1.15); ctx.stroke();
-        }
+        draw3D(p.x, p.y, o.r * s * 0.8, o.shape || 'ico', o.t * 1.4, o.t * 2.1, 0, o.hp > 1 ? (o.col || '#ffe14f') : '#ff8a3d', 1, false);
       } else if (o.k === 'drone') {
-        var ds = o.r * s;
-        ctx.fillStyle = '#b6ff3d';
-        ctx.beginPath(); ctx.moveTo(p.x, p.y - ds); ctx.lineTo(p.x + ds, p.y + ds * 0.7); ctx.lineTo(p.x, p.y + ds * 0.3); ctx.lineTo(p.x - ds, p.y + ds * 0.7); ctx.fill();
+        draw3D(p.x, p.y, o.r * s * 0.9, o.shape || 'tetra', o.t * 3, o.t * 2.4, 0.4, o.col || '#b6ff3d', 1, false);
       } else if (o.k === 'bar') {
         var e1 = proj(Math.cos(o.a), Math.sin(o.a), o.z), e2 = proj(-Math.cos(o.a), -Math.sin(o.a), o.z);
         ctx.strokeStyle = '#ff4f5e'; ctx.shadowColor = '#ff4f5e'; ctx.shadowBlur = 12;
@@ -1251,6 +1310,12 @@ function runDemo() {
       l.x += l.vx * dt; l.y += l.vy * dt;
       var s = surf(l.x);
       var gone = l.x > W + 20 || l.x < -20 || l.y < s.top || l.y > s.bot;
+      for (var q = shells.length - 1; !gone && q >= 0; q--) {          // shooting an enemy bullet destroys it
+        if (Math.abs(l.x - shells[q].x) < 16 && Math.abs(l.y - shells[q].y) < 10) {
+          burst(shells[q].x, shells[q].y, 10, 170, '#ff9a9a'); shells.splice(q, 1);
+          addScore(10); sfx.hit(); gone = true;
+        }
+      }
       for (var j = foes.length - 1; !gone && j >= 0; j--) {
         var f = foes[j], cy = f.t === 'spike' ? f.y + 13 : (f.t === 'turret' ? f.y - 8 : f.y);
         if (Math.abs(l.x - f.x) < FOE[f.t].r + 8 && Math.abs(l.y - cy) < FOE[f.t].r) {
@@ -1271,6 +1336,7 @@ function runDemo() {
       }
       if (boom) {
         burst(b.x, Math.min(b.y, bs.bot), 22, 220, '#ffd27a');
+        for (var q2 = shells.length - 1; q2 >= 0; q2--) if (near(b, shells[q2], 60)) shells.splice(q2, 1);   // the blast clears bullets too
         sfx.boom(2);
         for (j = foes.length - 1; j >= 0; j--) {
           if (near(b, foes[j], 52) && damage(foes[j], 2)) foes.splice(j, 1);
@@ -1395,29 +1461,37 @@ function runDemo() {
 
     /* foes */
     foes.forEach(function (f) {
-      var c = FOE[f.t].color;
+      var c = f.col || FOE[f.t].color, tt = blink, fl = f.flash > 0;
+      if (fl) f.flash -= 1 / 60;
       if (f.t === 'wisp') {
-        fillPoly(WISP, f.x, f.y, c, -1, 1);
-        ctx.fillStyle = '#000'; ctx.fillRect(f.x - 2, f.y - 2, 4, 4);
+        draw3D(f.x, f.y, 14, f.shape || 'octa', tt * f.spin * 0.7 + f.ph, tt * f.spin + f.ph, 0.3, c, 1, fl);
       } else if (f.t === 'mine') {
-        ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.ph * 2);
-        ctx.strokeStyle = c; ctx.lineWidth = 3;
-        for (var k = 0; k < 8; k++) {
-          var a = k / 8 * 6.283;
-          ctx.beginPath(); ctx.moveTo(Math.cos(a) * 9, Math.sin(a) * 9); ctx.lineTo(Math.cos(a) * 17, Math.sin(a) * 17); ctx.stroke();
-        }
-        ctx.restore();
-        ctx.fillStyle = f.hp > 1 ? c : '#ff8a3d';
-        ctx.beginPath(); ctx.arc(f.x, f.y, 10, 0, 6.283); ctx.fill();
+        var mc = f.hp > 1 ? c : '#ff8a3d', rx = f.ph * 1.3, ry = f.ph * 2;
+        ctx.strokeStyle = shadeHex(mc, 0.8); ctx.lineWidth = 3; ctx.lineCap = 'round';
+        SHAPES.ico.v.forEach(function (v) {                                   // spikes out of every vertex
+          var r = rot3(v, rx, ry, 0);
+          if (r[2] < -0.2) return;
+          ctx.beginPath(); ctx.moveTo(f.x + r[0] * 10, f.y + r[1] * 10); ctx.lineTo(f.x + r[0] * 19, f.y + r[1] * 19); ctx.stroke();
+        });
+        draw3D(f.x, f.y, 12, 'ico', rx, ry, 0, mc, 1, fl);
       } else if (f.t === 'turret') {
         var ang = ship ? Math.atan2(ship.y - (f.y - 14), ship.x - f.x) : -Math.PI * 0.75;
-        ctx.strokeStyle = '#ffb0b0'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(f.x, f.y - 14); ctx.lineTo(f.x + Math.cos(ang) * 22, f.y - 14 + Math.sin(ang) * 22); ctx.stroke();
-        ctx.fillStyle = c;
-        ctx.beginPath(); ctx.arc(f.x, f.y - 2, 16, Math.PI, 0); ctx.fill();
-        ctx.fillRect(f.x - 20, f.y - 4, 40, 6);
+        // barrel: shaded cylinder
+        ctx.save(); ctx.translate(f.x, f.y - 14); ctx.rotate(ang);
+        var bg = ctx.createLinearGradient(0, -4, 0, 4); bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.4, '#9aa3b8'); bg.addColorStop(1, '#2a2f3a');
+        ctx.fillStyle = bg; ctx.fillRect(0, -4, 24, 8); ctx.fillStyle = '#1a1d24'; ctx.fillRect(22, -4, 3, 8);
+        ctx.restore();
+        // dome: lit sphere segment
+        var dg = ctx.createRadialGradient(f.x - 6, f.y - 12, 2, f.x, f.y - 4, 20);
+        dg.addColorStop(0, '#ffffff'); dg.addColorStop(0.25, fl ? '#ffffff' : shadeHex(c, 1.3)); dg.addColorStop(0.7, c); dg.addColorStop(1, shadeHex(c, 0.35));
+        ctx.save(); ctx.shadowColor = c; ctx.shadowBlur = 12;
+        ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(f.x, f.y - 2, 17, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.restore();
+        // base plate with depth
+        var pg = ctx.createLinearGradient(0, f.y - 5, 0, f.y + 3); pg.addColorStop(0, shadeHex(c, 1.4)); pg.addColorStop(1, shadeHex(c, 0.4));
+        ctx.fillStyle = pg; ctx.fillRect(f.x - 22, f.y - 4, 44, 7);
       } else if (f.t === 'spike') {
-        fillPoly(SPIKE, f.x, f.y, f.drop ? '#ffffff' : c);
+        var spin = f.drop ? blink * 8 : blink * 1.2 + f.ph;
+        draw3D(f.x, f.y + 15, 11, 'gem', 0.25, spin, 0, f.drop ? '#ffffff' : c, 1.35, fl);
       }
     });
 
