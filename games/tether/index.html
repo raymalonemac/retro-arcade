@@ -137,7 +137,7 @@
     <span><b>Tilt</b>Swing ropes (← → on a computer)</span>
     <span><b>R</b>Restart</span>
     <span><b>L</b>Levels</span>
-    <span><b>M</b>Music</span>
+    <span><b>M</b>Mute</span>
   </div>
 
   <footer id="core-note"></footer>
@@ -829,7 +829,7 @@ function runGame() {
   addEventListener('keydown', function (e) {
     ensureAudio();
     var k = keyName(e);
-    if (k === 'm') { toggleMute(); return; }
+    if (k === 'm') { toggleSound(); return; }
     if (k === '5' || k === '1' || e.code === 'Enter' || e.code === 'Space') {
       if (state === 'title') { goSelect(); }
       else if (state === 'win') nextLevel();
@@ -929,6 +929,20 @@ function runGame() {
   }
   function cardFor(i) { return ['LEVEL ' + (i + 1), LEVELS[i].name.toUpperCase()]; }
 
+  /* ---------- mute: silences everything (music + effects), remembered between visits ---------- */
+  var soundOff = false;
+  try { soundOff = localStorage.getItem('tether-mute') === '1'; } catch (e) {}
+  function applyMute() {
+    if (sfxBus) sfxBus.gain.value = soundOff ? 0 : 1;
+    if (musBus) musBus.gain.value = soundOff ? 0 : 0.38;
+  }
+  function toggleSound() {
+    soundOff = !soundOff;
+    try { localStorage.setItem('tether-mute', soundOff ? '1' : '0'); } catch (e) {}
+    applyMute(); if (!soundOff) snd.click();
+  }
+  function muteButton(x, y) { button('mute', x, y, 70, 56, soundOff ? '\uD83D\uDD07' : '\uD83D\uDD0A', soundOff ? '#9bbcbe' : '#13a596'); drawButton(buttons[buttons.length - 1]); }
+
   /* ---------- buttons (world coords) ---------- */
   var buttons = [];
   function button(id, x, y, w, h, label, color, enabled) { buttons.push({ id: id, x: x, y: y, w: w, h: h, label: label, color: color || '#19f7d8', on: enabled !== false }); }
@@ -940,6 +954,7 @@ function runGame() {
     if (state === 'title') goSelect();
   }
   function press(id) {
+    if (id === 'mute') { toggleSound(); return; }
     snd.click();
     if (id === 'play') goSelect();
     else if (id === 'retry') go(function () { loadLevel(level); }, cardFor(level));
@@ -1022,6 +1037,7 @@ function runGame() {
 
   var acc = 0;
   function update(dt) {
+    applyMute();
     blink += dt; stateT += dt;
     updateWipe(dt);
     dust.forEach(function (m) { m.y -= m.v * dt; m.x += Math.sin(blink * 0.5 + m.p) * 6 * dt; if (m.y < -10) { m.y = LH + 10; m.x = Math.random() * LW; } });
@@ -1361,6 +1377,7 @@ function runGame() {
     buttons = [];
     drawBackground();
 
+    if (state === 'title' || state === 'select') muteButton(LW - 166, 26);
     if (state === 'title') {
       ctx.save(); ctx.shadowColor = 'rgba(25,247,216,0.6)'; ctx.shadowBlur = 30;
       text('TETHER', (LOX + 360), LOY + 230, 118, 'center', '#0b3c44', 900); ctx.restore();
@@ -1398,6 +1415,7 @@ function runGame() {
       text('LEVEL ' + (level + 1), 40, 50, 22, 'left', '#0b3c44', 900);
       text(LEVELS[level].name.toUpperCase(), 40, 78, 13, 'left', 'rgba(11,60,68,0.55)', 700);
       starRow(LW / 2, 56, got, 12);
+      muteButton(LW - 334, 26);
       button('retry', LW - 250, 26, 70, 56, '↻', '#13a596'); drawButton(buttons[buttons.length - 1]);
       button('menu', LW - 166, 26, 70, 56, '☰', '#13a596'); drawButton(buttons[buttons.length - 1]);
 
@@ -1439,7 +1457,7 @@ function runGame() {
       }
       glow(trail[trail.length - 1].x, trail[trail.length - 1].y, 26, '#13a596', 0.5);
     }
-    if (music.on && !muted) text('♪ ' + currentPattern().name, 40, LH - 26, 11, 'left', 'rgba(11,60,68,0.4)', 600);
+    if (music.on && !muted && !soundOff) text('♪ ' + currentPattern().name, 40, LH - 26, 11, 'left', 'rgba(11,60,68,0.4)', 600);
     if (tilt.on || tilt.key) { var tx = LW - 70, ty = LH - 34; ctx.fillStyle = 'rgba(11,60,68,0.12)'; rr(tx - 44, ty - 10, 88, 20, 10); ctx.fill(); ctx.fillStyle = '#0e8f94'; ctx.beginPath(); ctx.arc(tx + tilt.x * 34, ty, 7, 0, 6.283); ctx.fill(); text('TILT', tx - 64, ty + 1, 11, 'right', 'rgba(11,60,68,0.5)', 800); }
     vignette();
     drawWipe();
