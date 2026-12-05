@@ -149,6 +149,11 @@ function keyName(e) {
 }
 
 /* ---------- full screen: entered as soon as a coin goes in ---------- */
+/* Leaving a game frees its audio, so the next game always gets sound.
+   If the browser restores this page from its back/forward cache, reload it for a clean start. */
+addEventListener('pagehide', function () { try { if (window.__ac) window.__ac.close(); } catch (e) {} });
+addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+
 function enterFS() {
   if (document.body.classList.contains('fs')) return;
   document.body.classList.add('fs');           // CSS full-window mode (works everywhere, incl. iPhone)
@@ -355,7 +360,8 @@ function runGame() {
         for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       } catch (e) { ac = null; }
     }
-    if (ac && ac.state === 'suspended') ac.resume();
+    if (ac) window.__ac = ac;
+    if (ac && ac.state !== 'running') { try { ac.resume(); } catch (e) {} }   // also wakes 'interrupted' audio on iOS
   }
   function tone(f1, f2, dur, type, vol, t, bus) {
     if (!ac) return;
