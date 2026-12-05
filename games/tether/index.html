@@ -1462,7 +1462,6 @@ function runGame() {
       }
       glow(trail[trail.length - 1].x, trail[trail.length - 1].y, 26, '#13a596', 0.5);
     }
-    if (music.on && !muted && !soundOff) text('♪ ' + currentPattern().name, 40, LH - 26, 11, 'left', 'rgba(11,60,68,0.4)', 600);
     if (tilt.on || tilt.key) { var tx = LW - 70, ty = LH - 34; ctx.fillStyle = 'rgba(11,60,68,0.12)'; rr(tx - 44, ty - 10, 88, 20, 10); ctx.fill(); ctx.fillStyle = '#0e8f94'; ctx.beginPath(); ctx.arc(tx + tilt.x * 34, ty, 7, 0, 6.283); ctx.fill(); text('TILT', tx - 64, ty + 1, 11, 'right', 'rgba(11,60,68,0.5)', 800); }
     vignette();
     drawWipe();
