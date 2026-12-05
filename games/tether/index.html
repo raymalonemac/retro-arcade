@@ -160,6 +160,16 @@ function keyName(e) {
 /* ---------- full screen: entered as soon as a coin goes in ---------- */
 /* Leaving a game frees its audio, so the next game always gets sound.
    If the browser restores this page from its back/forward cache, reload it for a clean start. */
+/* Safari only allows sound after a completed tap or click, so wake the audio on those too,
+   and ask iOS to play game sound even when the ringer switch is on silent. */
+function unlockAudio() {
+  var a = window.__ac; if (!a) return;
+  if (a.state !== 'running') { try { a.resume(); } catch (e) {} }
+  try { var b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); } catch (e) {}
+}
+['touchend', 'click', 'keydown', 'pointerup'].forEach(function (ev) { document.addEventListener(ev, unlockAudio, true); });
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+
 addEventListener('pagehide', function () { try { if (window.__ac) window.__ac.close(); } catch (e) {} });
 addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
 
@@ -959,20 +969,25 @@ function runGame() {
     tilt.tx = clamp(sx / 9.81, -1, 1); tilt.on = true;
   }
   function enableTilt() {
-    if (tilt.asked) return; tilt.asked = true;
+    if (tilt.asked) return;
     try {
       if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') {
-        DeviceMotionEvent.requestPermission().then(function (st) { if (st === 'granted') addEventListener('devicemotion', onMotion); }).catch(function () {});
-      } else if (window.DeviceMotionEvent) addEventListener('devicemotion', onMotion);
+        DeviceMotionEvent.requestPermission().then(function (st) {
+          if (st === 'granted' && !tilt.asked) { tilt.asked = true; addEventListener('devicemotion', onMotion); }
+          else if (st === 'denied') tilt.asked = true;
+        }).catch(function () {});
+      } else if (window.DeviceMotionEvent) { tilt.asked = true; addEventListener('devicemotion', onMotion); }
     } catch (e) {}
   }
+  ['touchend', 'click'].forEach(function (ev) { document.addEventListener(ev, function () { enableTilt(); }, true); });
   addEventListener('keydown', function (e) { if (e.code === 'ArrowLeft') tilt.key = -1; if (e.code === 'ArrowRight') tilt.key = 1; });
   addEventListener('keyup', function (e) { if ((e.code === 'ArrowLeft' && tilt.key < 0) || (e.code === 'ArrowRight' && tilt.key > 0)) tilt.key = 0; });
 
   function step(h) {
-    var target = tilt.key ? tilt.key * 0.6 : (Math.abs(tilt.tx) < 0.04 ? 0 : tilt.tx);
+    var tx = Math.abs(tilt.tx) < 0.03 ? 0 : Math.sign(tilt.tx) * Math.min(1, Math.abs(tilt.tx) * 2);   // small tilts count
+    var target = tilt.key ? tilt.key * 0.8 : tx;
     tilt.x += (target - tilt.x) * 0.02;
-    var AX = G * tilt.x * 0.9;
+    var AX = G * tilt.x * 1.2;
     for (var i = 0; i < P.length; i++) {
       var p = P[i];
       if (p.im === 0) continue;
@@ -1351,8 +1366,8 @@ function runGame() {
         ctx.save(); ctx.shadowColor = '#13a596'; ctx.shadowBlur = 30;
         text(got === 3 ? 'PERFECT!' : 'FED!', LOX + 360, LOY + 380, 58, 'center', '#2a1d5c', 900); ctx.restore();
         starRow(LOX + 360, LOY + 470, got, 34);
-        button('retry', LOX + 130, LOY + 570, 130, 80, '↻', '#ffffff'); drawButton(buttons[buttons.length - 1]);
-        button('menu', LOX + 280, LOY + 570, 130, 80, '☰', '#ffffff'); drawButton(buttons[buttons.length - 1]);
+        button('retry', LOX + 130, LOY + 570, 130, 80, '↻', '#5b3fd8'); drawButton(buttons[buttons.length - 1]);
+        button('menu', LOX + 280, LOY + 570, 130, 80, '☰', '#5b3fd8'); drawButton(buttons[buttons.length - 1]);
         button('next', LOX + 430, LOY + 570, 160, 80, level + 1 < LEVELS.length ? 'NEXT ▶' : 'DONE', '#13a596'); drawButton(buttons[buttons.length - 1]);
         ctx.globalAlpha = 1;
       }

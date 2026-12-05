@@ -153,6 +153,16 @@ function keyName(e) {
 /* ---------- full screen: entered as soon as a coin goes in ---------- */
 /* Leaving a game frees its audio, so the next game always gets sound.
    If the browser restores this page from its back/forward cache, reload it for a clean start. */
+/* Safari only allows sound after a completed tap or click, so wake the audio on those too,
+   and ask iOS to play game sound even when the ringer switch is on silent. */
+function unlockAudio() {
+  var a = window.__ac; if (!a) return;
+  if (a.state !== 'running') { try { a.resume(); } catch (e) {} }
+  try { var b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); } catch (e) {}
+}
+['touchend', 'click', 'keydown', 'pointerup'].forEach(function (ev) { document.addEventListener(ev, unlockAudio, true); });
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+
 addEventListener('pagehide', function () { try { if (window.__ac) window.__ac.close(); } catch (e) {} });
 addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
 
