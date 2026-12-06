@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e7ebf1">
+<title>RETRO//ARCADE · Controller</title>
+<style>
+  :root {
+    --bg: #e7ebf1; --ink: #2b3245; --dim: #7b8499; --hi: #ffffff; --lo: #c3c9d4;
+    --accent: #5b6cff; --teal: #14b8a6; --gold: #f2a900;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font-family: ui-sans-serif, -apple-system, "SF Pro Display", "Segoe UI", Helvetica, Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+  main { max-width: 980px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) 22px calc(40px + env(safe-area-inset-bottom)); }
+
+  .raised { background: var(--bg); border-radius: 22px; box-shadow: 9px 9px 20px var(--lo), -9px -9px 20px var(--hi); }
+  .inset  { background: var(--bg); border-radius: 14px; box-shadow: inset 5px 5px 10px var(--lo), inset -5px -5px 10px var(--hi); }
+
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
+  h1 { margin: 0; font-size: clamp(26px, 4.5vw, 40px); font-weight: 900; letter-spacing: 0.02em; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--dim); font-size: 14px; margin-top: 4px; }
+  .nav { display: flex; gap: 14px; flex-wrap: wrap; }
+  .nav a { color: var(--ink); font-weight: 700; }
+
+  .status { display: flex; align-items: center; gap: 14px; padding: 18px 22px; margin-bottom: 22px; font-size: 15px; font-weight: 700; }
+  .status .dot { width: 11px; height: 11px; border-radius: 50%; background: #f59e0b; flex: none; }
+  .status.ok .dot { background: var(--teal); }
+  .status small { display: block; font-weight: 500; color: var(--dim); font-size: 13px; margin-top: 3px; line-height: 1.5; }
+
+  .panel { padding: 22px 24px; margin-bottom: 22px; }
+  .panel h2 { margin: 0 0 14px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); font-weight: 800; }
+  .meta { font-size: 13px; color: var(--dim); line-height: 1.7; margin-bottom: 16px; word-break: break-word; }
+  .meta b { color: var(--ink); }
+
+  .btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 12px; }
+  .b { padding: 10px 6px; text-align: center; font-size: 12px; font-weight: 800; color: var(--dim); transition: color 0.08s, box-shadow 0.08s; }
+  .b i { display: block; font-style: normal; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; margin-top: 3px; }
+  .b.on { color: #fff; background: var(--accent); box-shadow: inset 3px 3px 7px rgba(0,0,0,0.25); }
+
+  .axes { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 22px; margin-top: 20px; }
+  .ax { display: grid; grid-template-columns: 34px 1fr 46px; align-items: center; gap: 10px; font-size: 12px; font-weight: 800; }
+  .ax .track { position: relative; height: 14px; }
+  .ax .knob { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--teal); left: 50%; }
+  .ax .n { text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
+
+  .log { padding: 12px 14px; min-height: 64px; max-height: 220px; overflow: auto; font: 12px/1.7 ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink); }
+  .log .e { color: var(--dim); }
+
+  .row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 16px; }
+  button.raised { border: 0; padding: 13px 20px; font: 700 14px inherit; font-family: inherit; color: var(--ink); cursor: pointer; border-radius: 16px; }
+  button.raised:active { box-shadow: inset 4px 4px 9px var(--lo), inset -4px -4px 9px var(--hi); }
+
+  ol { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.75; }
+  ol b { color: var(--ink); }
+  .hint { font-size: 13px; color: var(--dim); line-height: 1.6; margin: 12px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>RETRO<span>//</span>ARCADE · Controller</h1>
+      <div class="sub">Check that your browser can see your game controller.</div>
+    </div>
+    <nav class="nav"><a href="./">Arcade</a><a href="stats.html">Stats</a></nav>
+  </header>
+
+  <div class="status inset" id="status">
+    <span class="dot"></span>
+    <div id="statusText">No controller seen yet.<small>Connect it over Bluetooth, then press any button on it.</small></div>
+  </div>
+
+  <div id="pads"></div>
+
+  <section class="panel raised">
+    <h2>Keys received</h2>
+    <div class="log inset" id="log"><span class="e">Some controllers act as a keyboard instead of a gamepad. Their presses show up here.</span></div>
+    <div class="row">
+      <button class="raised" id="copy">Copy report</button>
+      <button class="raised" id="clear">Clear</button>
+    </div>
+  </section>
+
+  <section class="panel raised">
+    <h2>If nothing shows up</h2>
+    <ol>
+      <li>In <b>Settings › Bluetooth</b>, forget the controller.</li>
+      <li>Turn it off, then turn it on in another pairing mode (many controllers have a button combo for each mode: Android, iOS, PC, Switch…).</li>
+      <li>Pair it again, come back to this page and press a few buttons.</li>
+      <li>Try every mode. Note which one makes buttons light up above, or keys appear in the list.</li>
+    </ol>
+    <p class="hint">On iPhone and iPad, Safari only sees controllers that Apple supports: Xbox, PlayStation, Switch Pro and MFi controllers. Other controllers can still work if one of their modes acts as a keyboard.</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  // Names for the "standard" button layout (Xbox-style positions).
+  var STD = ['A / Cross', 'B / Circle', 'X / Square', 'Y / Triangle', 'LB / L1', 'RB / R1', 'LT / L2', 'RT / R2',
+             'Select', 'Start', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right', 'Home'];
+  var AX = ['LX', 'LY', 'RX', 'RY'];
+  var padsEl = document.getElementById('pads'), logEl = document.getElementById('log');
+  var statusEl = document.getElementById('status'), statusText = document.getElementById('statusText');
+  var built = {}, lines = [], seen = {};
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function addLine(t) {
+    lines.push(t); if (lines.length > 200) lines.shift();
+    logEl.innerHTML = lines.map(esc).join('<br>');
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function build(p) {
+    var std = p.mapping === 'standard';
+    var html = '<section class="panel raised" id="pad' + p.index + '"><h2>Controller ' + (p.index + 1) + '</h2>' +
+      '<div class="meta"><b>' + esc(p.id) + '</b><br>Layout: ' + (std ? 'standard (works out of the box)' : 'not standard (needs a remap)') +
+      ' · ' + p.buttons.length + ' buttons · ' + p.axes.length + ' axes</div><div class="btns">';
+    for (var i = 0; i < p.buttons.length; i++)
+      html += '<div class="b inset" data-b="' + i + '">B' + i + (std && STD[i] ? '<i>' + STD[i] + '</i>' : '') + '</div>';
+    html += '</div><div class="axes">';
+    for (var j = 0; j < p.axes.length; j++)
+      html += '<div class="ax"><span>' + (std && AX[j] ? AX[j] : 'A' + j) + '</span><div class="track inset"><div class="knob"></div></div><span class="n">0.00</span></div>';
+    html += '</div></section>';
+    padsEl.insertAdjacentHTML('beforeend', html);
+    var el = document.getElementById('pad' + p.index);
+    built[p.index] = { id: p.id, el: el, b: el.querySelectorAll('.b'), k: el.querySelectorAll('.knob'), n: el.querySelectorAll('.ax .n'), prev: [] };
+    if (!seen[p.id]) { seen[p.id] = 1; addLine('GAMEPAD connected: ' + p.id + ' | mapping=' + (p.mapping || 'none') + ' | ' + p.buttons.length + 'b ' + p.axes.length + 'a'); }
+  }
+
+  function setStatus(list) {
+    if (list.length) {
+      statusEl.classList.add('ok');
+      statusText.innerHTML = list.length + ' controller' + (list.length > 1 ? 's' : '') + ' seen as a gamepad.<small>Press buttons and move the sticks: they light up below.</small>';
+    } else if (Object.keys(keySeen).length) {
+      statusEl.classList.add('ok');
+      statusText.innerHTML = 'Key presses received.<small>Your controller may be acting as a keyboard. See the list below.</small>';
+    } else {
+      statusEl.classList.remove('ok');
+      statusText.innerHTML = 'No controller seen yet.<small>Connect it over Bluetooth, then press any button on it.</small>';
+    }
+  }
+
+  var keySeen = {};
+  function onKey(e) {
+    if (e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) e.preventDefault();
+    if (e.repeat) return;
+    keySeen[e.code || e.key] = 1;
+    addLine((e.type === 'keydown' ? 'KEY down ' : 'KEY up   ') + 'code=' + (e.code || '(none)') + ' key=' + JSON.stringify(e.key) + ' keyCode=' + e.keyCode);
+    if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
+  }
+  addEventListener('keydown', onKey);
+  addEventListener('keyup', onKey);
+
+  function tick() {
+    var list = navigator.getGamepads ? Array.prototype.filter.call(navigator.getGamepads(), Boolean) : [];
+    var live = {};
+    list.forEach(function (p) {
+      live[p.index] = 1;
+      if (!built[p.index] || built[p.index].id !== p.id) {
+        if (built[p.index]) built[p.index].el.remove();
+        build(p);
+      }
+      var B = built[p.index];
+      for (var i = 0; i < p.buttons.length; i++) {
+        var on = p.buttons[i].pressed || p.buttons[i].value > 0.5;
+        if (on !== !!B.prev[i]) {
+          B.b[i].classList.toggle('on', on);
+          if (on) addLine('PAD ' + (p.index + 1) + ' button B' + i + (p.mapping === 'standard' && STD[i] ? ' (' + STD[i] + ')' : ''));
+          B.prev[i] = on;
+        }
+      }
+      for (var j = 0; j < p.axes.length; j++) {
+        var v = p.axes[j];
+        B.k[j].style.left = ((v + 1) * 50) + '%';
+        B.n[j].textContent = v.toFixed(2);
+      }
+    });
+    Object.keys(built).forEach(function (k) { if (!live[k]) { built[k].el.remove(); delete built[k]; } });
+    setStatus(list);
+    requestAnimationFrame(tick);
+  }
+  addEventListener('gamepadconnected', function (e) { addLine('event gamepadconnected: ' + e.gamepad.id); });
+  addEventListener('gamepaddisconnected', function (e) { addLine('event gamepaddisconnected: ' + e.gamepad.id); });
+
+  if (!navigator.getGamepads) addLine('This browser has no Gamepad API.');
+  requestAnimationFrame(tick);
+
+  document.getElementById('clear').addEventListener('click', function () { lines = []; logEl.innerHTML = ''; });
+  document.getElementById('copy').addEventListener('click', function () {
+    var t = 'Browser: ' + navigator.userAgent + '\n' + lines.join('\n');
+    var done = function () { addLine('(report copied)'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { prompt('Copy this:', t); });
+    else prompt('Copy this:', t);
+  });
+})();
+</script>
+</body>
+</html>
