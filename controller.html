@@ -112,7 +112,7 @@
       <h1>RETRO<span>//</span>ARCADE · Controller</h1>
       <div class="sub">Check your game controller and set up its buttons for every game.</div>
     </div>
-    <nav class="nav"><a href="./">Arcade</a><a href="stats.html">Stats</a></nav>
+    <nav class="nav"><a href="#" id="backGame" hidden>Back to the game</a><a href="./">Arcade</a><a href="stats.html">Stats</a></nav>
   </header>
 
   <div class="status inset" id="status">
@@ -175,6 +175,16 @@
 <script src="shared/gamepad.js"></script>
 <script>
 (function () {
+  // Opened from a game: offer a way back to it (same site only).
+  try {
+    var back = new URLSearchParams(location.search).get('back');
+    if (back) {
+      var u = new URL(back, location.href);
+      if (u.origin === location.origin && /\/games\//.test(u.pathname)) {
+        var bg = document.getElementById('backGame'); bg.href = u.pathname + u.search; bg.hidden = false;
+      }
+    }
+  } catch (e) {}
   // Names for the "standard" button layout (Xbox-style positions).
   var STD = ['A / Cross', 'B / Circle', 'X / Square', 'Y / Triangle', 'LB / L1', 'RB / R1', 'LT / L2', 'RT / R2',
              'Select', 'Start', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right', 'Home'];
