@@ -37,7 +37,7 @@ Connect a controller over Bluetooth (or USB) and press any button. Controllers w
 
 Any other controller: open [controller.html](controller.html), check that the browser sees it, and plug cables from its buttons (left) to the arcade actions (right), or tap an action and press the button. Controllers that act as a keyboard can be set up there too. The setup is saved in that browser and used by every game. All of this lives in `shared/gamepad.js`, which turns controller presses into the arcade keys above, so the games themselves don't change.
 
-On iPhone and iPad, every browser (Safari, Chrome…) only sees controllers Apple supports: Xbox, PlayStation, Switch Pro and MFi. Cheap controllers that move a pointer on the screen in their iOS mode can't be used.
+On iPhone and iPad, every browser (Safari, Chrome…) only sees controllers Apple supports: Xbox, PlayStation, Switch Pro and MFi. Cheap controllers that move a pointer on the screen in their iOS mode can't be used. Safari on iPad stops reading controller buttons in true full screen ([WebKit bug 311151](https://bugs.webkit.org/show_bug.cgi?id=311151)), so while a controller is in use the games fill the browser window instead.
 
 ### On a phone or tablet
 

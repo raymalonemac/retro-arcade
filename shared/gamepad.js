@@ -158,6 +158,42 @@
     setTimeout(function () { el.remove(); }, ready ? 3700 : 6700);
   }
 
+  /* ---------- iPad: no real full screen while a controller is in use ----------
+     Safari on iPad stops reporting controller buttons once a page goes full screen
+     (WebKit bug 311151). The games then fill the browser window instead (their CSS
+     full-window mode), which keeps the controller working. */
+  var IPAD = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  var PADSEEN = 'arcade.padSeen';
+  // Remembered for 6 hours after a controller was last seen on this device.
+  function padInUse() { try { return Date.now() - (+localStorage.getItem(PADSEEN) || 0) < 6 * 3600e3; } catch (e) { return false; } }
+  if (IPAD) {
+    ['requestFullscreen', 'webkitRequestFullscreen'].forEach(function (fn) {
+      var orig = Element.prototype[fn]; if (!orig) return;
+      Element.prototype[fn] = function () {
+        if (padInUse()) return fn === 'requestFullscreen' ? Promise.resolve() : undefined;
+        return orig.apply(this, arguments);
+      };
+    });
+    var keepFs = false;
+    ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (ev) {
+      document.addEventListener(ev, function () {
+        if (keepFs && !(document.fullscreenElement || document.webkitFullscreenElement)) {
+          keepFs = false;
+          document.body.classList.add('fs');                    // stay in the game's full-window mode
+          setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 150);
+        }
+      });
+    });
+    addEventListener('arcadepad', function () {
+      try { localStorage.setItem(PADSEEN, String(Date.now())); } catch (e) {}
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        keepFs = document.body.classList.contains('fs');
+        var ex = document.exitFullscreen || document.webkitExitFullscreen;
+        try { var r = ex.call(document); if (r && r.catch) r.catch(function () {}); } catch (e) {}
+      }
+    });
+  }
+
   /* ---------- controller button in the games ----------
      Games that load this file with data-pad-button get a small round button (top right, next to
      the exit-full-screen button) that opens the controller page. It hides during play. */
