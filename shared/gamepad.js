@@ -74,6 +74,8 @@
 
   /* ---------- reading controllers ---------- */
   var prev = {};                       // pad index -> { id, on: [bool per binding] }
+  var announced = {};
+  function shortName(id) { return id.replace(/\s*\(.*$/, '').replace(/\s*(Extended Gamepad|Gamepad)$/i, '').slice(0, 32) || 'Controller'; }
   var api = {
     ACTIONS: ACTIONS, ORDER: ORDER, STANDARD: STANDARD,
     paused: false,                     // the setup screen pauses the game keys while it listens
@@ -100,7 +102,15 @@
       if (!P || P.id !== p.id) {
         if (P) P.on.forEach(function (on, k) { if (on) release(P.binds[k].a); });
         P = prev[p.index] = { id: p.id, binds: bindsFor(p), on: [] };
-        hello(p);
+        // Inputs already held when the controller shows up (the press that woke it) don't count.
+        P.binds.forEach(function (b, k) { P.on[k] = api.active(b, p); });
+        if (!announced[p.id]) {
+          announced[p.id] = 1;
+          var info = { id: p.id, name: shortName(p.id), standard: p.mapping === 'standard', mine: !!store.pads[p.id] };
+          try { window.dispatchEvent(new CustomEvent('arcadepad', { detail: info })); } catch (e) {}
+          hello(p);
+        }
+        return;
       }
       P.binds.forEach(function (b, k) {
         var on = !api.paused && api.active(b, p);
@@ -135,7 +145,7 @@
     if (shown[p.id] || document.body.hasAttribute('data-no-pad-note')) return;
     shown[p.id] = 1;
     var ready = p.mapping === 'standard' || store.pads[p.id];
-    var name = p.id.replace(/\s*\(.*$/, '').replace(/\s*(Extended Gamepad|Gamepad)$/i, '').slice(0, 32) || 'Controller';
+    var name = shortName(p.id);
     var el = document.createElement('div');
     el.setAttribute('role', 'status');
     el.style.cssText = 'position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;' +

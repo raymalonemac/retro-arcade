@@ -129,9 +129,23 @@
   @media (prefers-reduced-motion: reduce) {
     .title, .coin { animation: none; }
   }
+
+  /* controller detected */
+  #padask { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(5, 2, 12, 0.78); }
+  #padask.open { display: flex; }
+  #padask .box { width: min(460px, 100%); padding: 28px 26px 24px; text-align: center; background: rgba(12, 6, 26, 0.96);
+                 border: 1px solid var(--cyan); border-radius: 14px; box-shadow: 0 0 0 1px var(--cyan), 0 0 44px -8px var(--cyan); }
+  #padask .k { font-size: 12px; letter-spacing: 0.35em; color: var(--amber); }
+  #padask h2 { margin: 12px 0 10px; font-size: 22px; letter-spacing: 0.12em; color: var(--cyan); text-shadow: 0 0 12px var(--cyan); text-transform: uppercase; word-break: break-word; }
+  #padask p { margin: 0 0 22px; font-size: 13px; line-height: 1.7; color: #cfc6e6; }
+  #padask .btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  #padask button { font: inherit; font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; padding: 12px 18px; border-radius: 6px; cursor: pointer;
+                   background: rgba(0, 0, 0, 0.5); color: var(--ink); border: 1px solid rgba(255, 255, 255, 0.25); }
+  #padask button.f { border-color: var(--pink); color: #fff; box-shadow: 0 0 0 1px var(--pink), 0 0 22px -6px var(--pink); }
+  #padask .hint { margin-top: 16px; font-size: 11px; letter-spacing: 0.15em; color: var(--dim); }
 </style>
 </head>
-<body>
+<body data-no-pad-note>
 <canvas id="bg"></canvas>
 <div class="crt"></div>
 
@@ -151,8 +165,52 @@
 
   <footer>Designed by Ray Malone &middot; <a href="stats.html">Stats &amp; hall of fame</a> &middot; <a href="controller.html">Game controllers</a> &middot; <a href="https://github.com/raymalonemac/retro-arcade">Source on GitHub</a></footer>
 </main>
+<div id="padask" role="dialog" aria-modal="true" aria-labelledby="padname">
+  <div class="box">
+    <div class="k">CONTROLLER DETECTED</div>
+    <h2 id="padname"></h2>
+    <p id="padmsg"></p>
+    <div class="btns"><button type="button" id="padgo">Set up controller</button><button type="button" id="padno">Play now</button></div>
+    <div class="hint">&larr; &rarr; choose &middot; fire to confirm</div>
+  </div>
+</div>
 
-<script src="shared/gamepad.js"></script>
+<script src="shared/gamepad.js?v=5"></script>
+<script>
+/* A controller shows up: offer its setup page (once per controller per visit). */
+(function () {
+  var box = document.getElementById('padask'), go = document.getElementById('padgo'), no = document.getElementById('padno');
+  var focus = 0, opts = [go, no];
+  function pick(i) { focus = i; opts.forEach(function (b, k) { b.classList.toggle('f', k === i); }); }
+  function close() { box.classList.remove('open'); }
+  function choose() { if (focus === 0) location.href = 'controller.html'; else close(); }
+  addEventListener('arcadepad', function (e) {
+    var d = e.detail, key = 'arcade.padAsked.' + d.id;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (err) {}
+    document.getElementById('padname').textContent = d.name;
+    document.getElementById('padmsg').textContent = d.mine
+      ? 'Your button setup for this controller is loaded. You can change it any time.'
+      : d.standard
+        ? 'It works right away. You can still choose which button does what.'
+        : 'Set up its buttons once (plug a few cables) so every game understands it.';
+    pick(d.mine || d.standard ? 1 : 0);
+    box.classList.add('open');
+  });
+  go.addEventListener('click', function () { pick(0); choose(); });
+  no.addEventListener('click', function () { pick(1); choose(); });
+  box.addEventListener('click', function (e) { if (e.target === box) close(); });
+  // While it's open, the keys (and the controller) drive it, not the game list behind it.
+  addEventListener('keydown', function (e) {
+    if (!box.classList.contains('open')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    var c = e.code;
+    if (c === 'ArrowLeft' || c === 'ArrowUp') pick(0);
+    else if (c === 'ArrowRight' || c === 'ArrowDown') pick(1);
+    else if (c === 'Space' || c === 'Enter' || c === 'Digit1' || c === 'Digit5' || c === 'Numpad1' || c === 'Numpad5') choose();
+    else if (c === 'Escape' || c === 'KeyX') close();
+  }, true);
+})();
+</script>
 <script>
 /* ---------------------------------------------------------------------
    Game registry: add a new entry here when a new game lands in /games.
