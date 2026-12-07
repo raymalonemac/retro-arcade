@@ -194,34 +194,41 @@
     });
   }
 
-  /* ---------- controller button in the games ----------
-     Games that load this file with data-pad-button get a small round button (top right, next to
-     the exit-full-screen button) that opens the controller page. It hides during play. */
+  /* ---------- corner buttons in the games ----------
+     Top right, left of the exit-full-screen button: Home (data-home-button) and the
+     controller setup (data-pad-button). Same round style as that button; hidden during play. */
   var me = document.currentScript;
-  if (me && me.hasAttribute('data-pad-button')) {
+  var wantHome = me && me.hasAttribute('data-home-button'), wantPad = me && me.hasAttribute('data-pad-button');
+  if (wantHome || wantPad) {
     var root = me.getAttribute('src').replace(/shared\/gamepad\.js.*$/, '');
-    var link = document.createElement('a');
-    link.id = 'padbtn';
-    link.href = root + 'controller.html?back=' + encodeURIComponent(location.pathname + location.search);
-    link.setAttribute('aria-label', 'Game controller setup');
-    link.title = 'Game controller setup';
-    link.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    var bar = document.createElement('div');
+    bar.id = 'arcadebar';
+    var ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+    function corner(id, href, label, svg) {
+      var a = document.createElement('a');
+      a.id = id; a.href = href; a.title = label; a.setAttribute('aria-label', label);
+      a.innerHTML = ICON + svg + '</svg>';
+      bar.appendChild(a);
+    }
+    if (wantHome) corner('homebtn', root, 'Back to the arcade',
+      '<path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/>');
+    if (wantPad) corner('padbtn', root + 'controller.html?back=' + encodeURIComponent(location.pathname + location.search), 'Game controller setup',
       '<path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.6 2.6 0 0 1-4.6 2.1L15.5 15h-7l-1.7 2.3a2.6 2.6 0 0 1-4.6-2.1l.9-4.6A4.5 4.5 0 0 1 7.5 7z"/>' +
-      '<path d="M7.5 10v3M6 11.5h3"/><circle cx="15.5" cy="10.6" r=".6" fill="currentColor"/><circle cx="17.3" cy="12.4" r=".6" fill="currentColor"/></svg>';
+      '<path d="M7.5 10v3M6 11.5h3"/><circle cx="15.5" cy="10.6" r=".6" fill="currentColor"/><circle cx="17.3" cy="12.4" r=".6" fill="currentColor"/>');
     var css = document.createElement('style');
     css.textContent =
-      '#padbtn{position:fixed;z-index:12;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));' +
-      'width:36px;height:36px;border-radius:18px;display:grid;place-items:center;box-sizing:border-box;' +
+      '#arcadebar{position:fixed;z-index:12;display:flex;gap:8px;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));transition:opacity .2s}' +
+      'body.fs #arcadebar{right:calc(56px + env(safe-area-inset-right))}' +
+      '#arcadebar a{width:36px;height:36px;border-radius:18px;display:grid;place-items:center;box-sizing:border-box;' +
       'background:rgba(0,0,0,.5);border:1px solid var(--dim,#8a7fa8);color:var(--glow,#3dffd0);opacity:.6;transition:opacity .2s;text-decoration:none}' +
-      '#padbtn:hover,#padbtn:focus-visible{opacity:1}' +
-      'body.fs #padbtn{right:calc(56px + env(safe-area-inset-right))}' +
-      '#padbtn.hide{opacity:0;pointer-events:none}';
+      '#arcadebar a:hover,#arcadebar a:focus-visible{opacity:1}' +
+      '#arcadebar.hide{opacity:0;pointer-events:none}';
     document.head.appendChild(css);
     var place = function () {
-      document.body.appendChild(link);
+      document.body.appendChild(bar);
       (function watch() {
         var st = null; try { st = window.__arcadeState && window.__arcadeState(); } catch (e) {}
-        link.classList.toggle('hide', !!st && st.mode === 'play');
+        bar.classList.toggle('hide', !!st && st.mode === 'play');
         setTimeout(watch, 300);
       })();
     };
