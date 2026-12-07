@@ -56,14 +56,35 @@
   ol { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.75; }
   ol b { color: var(--ink); }
   .hint { font-size: 13px; color: var(--dim); line-height: 1.6; margin: 12px 0 0; }
+
+  .using { font-size: 13px; font-weight: 700; margin: -6px 0 16px; }
+  .using b { color: var(--teal); }
+  .using.guess b { color: #d97706; }
+  .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
+  .act { padding: 12px 6px; text-align: center; font-size: 12px; font-weight: 800; color: var(--dim); transition: color 0.08s; }
+  .act.on { color: #fff; background: var(--teal); box-shadow: inset 3px 3px 7px rgba(0,0,0,0.2); }
+  button.primary { color: var(--accent); }
+
+  #wiz { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; padding: 22px; background: rgba(231,235,241,0.82); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  #wiz.open { display: flex; }
+  #wiz .box { width: min(440px, 100%); padding: 30px 28px; text-align: center; }
+  #wiz .step { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); font-weight: 800; }
+  #wiz .what { font-size: 36px; font-weight: 900; margin: 14px 0 6px; color: var(--accent); }
+  #wiz .how { font-size: 14px; color: var(--dim); line-height: 1.6; min-height: 44px; }
+  #wiz .got { font: 13px ui-monospace, "SF Mono", Menlo, monospace; color: var(--teal); min-height: 20px; margin-top: 6px; }
+  #wiz .row { justify-content: center; margin-top: 22px; }
+  .dots { display: flex; justify-content: center; gap: 7px; margin-top: 18px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 2px 2px 3px var(--lo), inset -2px -2px 3px var(--hi); }
+  .dots i.done { background: var(--teal); box-shadow: none; }
+  .dots i.now { background: var(--accent); box-shadow: none; }
 </style>
 </head>
-<body>
+<body data-no-pad-note>
 <main>
   <header>
     <div>
       <h1>RETRO<span>//</span>ARCADE · Controller</h1>
-      <div class="sub">Check that your browser can see your game controller.</div>
+      <div class="sub">Check your game controller and set up its buttons for every game.</div>
     </div>
     <nav class="nav"><a href="./">Arcade</a><a href="stats.html">Stats</a></nav>
   </header>
@@ -74,6 +95,21 @@
   </div>
 
   <div id="pads"></div>
+
+  <section class="panel raised">
+    <h2>What the games receive</h2>
+    <div class="acts" id="acts"></div>
+    <p class="hint">Press buttons on your controller: the matching arcade action lights up. If the wrong one lights, or nothing does, tap <b>Set up buttons</b> above. Your setup is saved in this browser and used by every game.</p>
+  </section>
+
+  <section class="panel raised">
+    <h2>Controller that acts as a keyboard</h2>
+    <p class="hint" style="margin-top:0">If your controller's presses show up below as keys instead of a controller panel above, set up its keys here.</p>
+    <div class="row">
+      <button class="raised primary" id="setupKeys">Set up keys</button>
+      <button class="raised" id="resetKeys">Reset keys</button>
+    </div>
+  </section>
 
   <section class="panel raised">
     <h2>Keys received</h2>
@@ -92,10 +128,25 @@
       <li>Pair it again, come back to this page and press a few buttons.</li>
       <li>Try every mode. Note which one makes buttons light up above, or keys appear in the list.</li>
     </ol>
-    <p class="hint">On iPhone and iPad, Safari only sees controllers that Apple supports: Xbox, PlayStation, Switch Pro and MFi controllers. Other controllers can still work if one of their modes acts as a keyboard.</p>
+    <p class="hint">On iPhone and iPad, Safari only sees controllers that Apple supports: Xbox, PlayStation, Switch Pro and MFi controllers. Other controllers can still work if one of their modes acts as a keyboard. Controllers that move a pointer on the screen can't be used.</p>
   </section>
 </main>
 
+<div id="wiz">
+  <div class="box raised">
+    <div class="step" id="wStep"></div>
+    <div class="what" id="wWhat"></div>
+    <div class="how" id="wHow"></div>
+    <div class="got" id="wGot"></div>
+    <div class="dots" id="wDots"></div>
+    <div class="row">
+      <button class="raised" id="wSkip">Skip</button>
+      <button class="raised" id="wCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="shared/gamepad.js"></script>
 <script>
 (function () {
   // Names for the "standard" button layout (Xbox-style positions).
@@ -118,17 +169,128 @@
     var std = p.mapping === 'standard';
     var html = '<section class="panel raised" id="pad' + p.index + '"><h2>Controller ' + (p.index + 1) + '</h2>' +
       '<div class="meta"><b>' + esc(p.id) + '</b><br>Layout: ' + (std ? 'standard (works out of the box)' : 'not standard (needs a remap)') +
-      ' · ' + p.buttons.length + ' buttons · ' + p.axes.length + ' axes</div><div class="btns">';
+      ' · ' + p.buttons.length + ' buttons · ' + p.axes.length + ' axes</div><div class="using"></div><div class="btns">';
     for (var i = 0; i < p.buttons.length; i++)
       html += '<div class="b inset" data-b="' + i + '">B' + i + (std && STD[i] ? '<i>' + STD[i] + '</i>' : '') + '</div>';
     html += '</div><div class="axes">';
     for (var j = 0; j < p.axes.length; j++)
       html += '<div class="ax"><span>' + (std && AX[j] ? AX[j] : 'A' + j) + '</span><div class="track inset"><div class="knob"></div></div><span class="n">0.00</span></div>';
-    html += '</div></section>';
+    html += '</div><div class="row"><button class="raised primary" data-setup="' + p.index + '">Set up buttons</button>' +
+      '<button class="raised" data-reset="' + p.index + '">Reset</button></div></section>';
     padsEl.insertAdjacentHTML('beforeend', html);
     var el = document.getElementById('pad' + p.index);
+    showUsing(el, p);
     built[p.index] = { id: p.id, el: el, b: el.querySelectorAll('.b'), k: el.querySelectorAll('.knob'), n: el.querySelectorAll('.ax .n'), prev: [] };
     if (!seen[p.id]) { seen[p.id] = 1; addLine('GAMEPAD connected: ' + p.id + ' | mapping=' + (p.mapping || 'none') + ' | ' + p.buttons.length + 'b ' + p.axes.length + 'a'); }
+  }
+
+  function showUsing(el, p) {
+    var u = el.querySelector('.using'), mine = ArcadePad.hasSetup(p.id), std = p.mapping === 'standard';
+    u.className = 'using' + (!mine && !std ? ' guess' : '');
+    u.innerHTML = 'Using: <b>' + (mine ? 'your setup' : std ? 'standard buttons' : 'a best guess') + '</b>' +
+      (!mine && !std ? ' · tap Set up buttons so every game gets the right ones' : '');
+  }
+  padsEl.addEventListener('click', function (e) {
+    var t = e.target.closest('button'); if (!t) return;
+    var list = ArcadePad.pads(), i = +(t.dataset.setup || t.dataset.reset);
+    var p = list.filter(function (x) { return x.index === i; })[0]; if (!p) return;
+    if (t.dataset.setup !== undefined) startWizard(p);
+    else { ArcadePad.resetPad(p.id); showUsing(built[p.index].el, p); addLine('Setup cleared for ' + p.id); }
+  });
+
+  /* ---------- live arcade actions ---------- */
+  var actsEl = document.getElementById('acts'), byCode = {};
+  ArcadePad.ORDER.forEach(function (a) {
+    var A = ArcadePad.ACTIONS[a];
+    actsEl.insertAdjacentHTML('beforeend', '<div class="act inset" data-a="' + a + '">' + A.label + '</div>');
+    byCode[A.code] = actsEl.lastElementChild;
+  });
+  function lightAct(e) {
+    var el = byCode[e.code]; if (!el) return;
+    if (e.type === 'keyup') el.classList.remove('on');
+    else { el.classList.add('on'); if (e.code === 'Digit5') setTimeout(function () { el.classList.remove('on'); }, 160); }
+  }
+
+  /* ---------- setup wizard ---------- */
+  var wiz = document.getElementById('wiz'), W = null;
+  var $ = function (id) { return document.getElementById(id); };
+  var HOW = {
+    up: 'D-pad or stick up', down: 'D-pad or stick down', left: 'D-pad or stick left', right: 'D-pad or stick right',
+    fire: 'Your main fire button', bomb: 'Bomb, smart bomb or boost', play: 'Inserts a coin and starts a game',
+    coin: 'Inserts a coin only', music: 'Turns the music on or off', back: 'Leaves full screen'
+  };
+  function startWizard(p) {
+    W = { pad: p ? p.index : -1, id: p ? p.id : null, step: 0, binds: [], keys: {}, wait: false, base: null };
+    ArcadePad.paused = true;
+    wiz.classList.add('open');
+    showStep();
+  }
+  function showStep() {
+    var a = ArcadePad.ORDER[W.step];
+    $('wStep').textContent = (W.pad < 0 ? 'Keys' : 'Controller ' + (W.pad + 1)) + ' · ' + (W.step + 1) + ' of ' + ArcadePad.ORDER.length;
+    $('wWhat').textContent = 'Press ' + ArcadePad.ACTIONS[a].label;
+    $('wHow').textContent = HOW[a] + '. Skip it if you don\'t need it.';
+    $('wDots').innerHTML = ArcadePad.ORDER.map(function (x, k) { return '<i class="' + (k < W.step ? 'done' : k === W.step ? 'now' : '') + '"></i>'; }).join('');
+    if (W.step === 0) W.base = null;     // snapshot of the controller at rest, taken once
+  }
+  function capture(desc, bind, key) {
+    var a = ArcadePad.ORDER[W.step];
+    if (bind) { bind.a = a; W.binds.push(bind); }
+    if (key) W.keys[key] = a;
+    $('wGot').textContent = ArcadePad.ACTIONS[a].label + ' = ' + desc;
+    W.wait = true;                       // wait for everything to be released before the next step
+    next();
+  }
+  function next() {
+    W.step++;
+    if (W.step >= ArcadePad.ORDER.length) return finish(true);
+    showStep();
+  }
+  function finish(ok) {
+    if (ok && W) {
+      if (W.id) {
+        var list = W.binds.slice(), p = ArcadePad.pads().filter(function (x) { return x.id === W.id; })[0];
+        // Standard controllers keep the left stick for moving unless its axes were used for something else.
+        if (p && p.mapping === 'standard') {
+          ArcadePad.STANDARD.forEach(function (b) {
+            if (b.t === 'a' && !list.some(function (x) { return x.t === 'a' && x.i === b.i; })) list.push(b);
+          });
+        }
+        ArcadePad.savePad(W.id, list);
+        addLine('Setup saved for ' + W.id + ' (' + W.binds.length + ' buttons)');
+        Object.keys(built).forEach(function (k) { if (built[k].id === W.id && p) showUsing(built[k].el, p); });
+      } else {
+        ArcadePad.saveKeys(W.keys);
+        addLine('Key setup saved (' + Object.keys(W.keys).length + ' keys)');
+      }
+    }
+    W = null; ArcadePad.paused = false;
+    wiz.classList.remove('open'); $('wGot').textContent = '';
+  }
+  $('wSkip').addEventListener('click', function () { if (W) { $('wGot').textContent = ''; next(); } });
+  $('wCancel').addEventListener('click', function () { finish(false); });
+  $('setupKeys').addEventListener('click', function () { startWizard(null); });
+  $('resetKeys').addEventListener('click', function () { ArcadePad.resetKeys(); addLine('Key setup cleared'); });
+
+  function wizardPoll() {
+    if (!W || W.pad < 0) return;
+    var p = ArcadePad.pads().filter(function (x) { return x.index === W.pad; })[0]; if (!p) return;
+    var pressed = p.buttons.map(function (b) { return b.pressed || b.value > 0.5; });
+    if (!W.base) { W.base = { axes: p.axes.slice(), buttons: pressed }; return; }
+    var i, d;
+    if (W.wait) {                        // everything back at rest?
+      for (i = 0; i < pressed.length; i++) if (pressed[i] && !W.base.buttons[i]) return;
+      for (i = 0; i < p.axes.length; i++) if (Math.abs(p.axes[i] - W.base.axes[i]) > 0.3) return;
+      W.wait = false; return;
+    }
+    for (i = 0; i < pressed.length; i++) if (pressed[i] && !W.base.buttons[i]) return capture('button ' + i, { t: 'b', i: i });
+    for (i = 0; i < p.axes.length; i++) {
+      d = p.axes[i] - W.base.axes[i];
+      if (Math.abs(d) > 0.6) {
+        var dir = d > 0 ? 1 : -1;
+        return capture('axis ' + i + (dir > 0 ? ' +' : ' −'), { t: 'a', i: i, d: dir, th: +(W.base.axes[i] + dir * 0.5).toFixed(2) });
+      }
+    }
   }
 
   function setStatus(list) {
@@ -146,6 +308,13 @@
 
   var keySeen = {};
   function onKey(e) {
+    if (!e.isTrusted) { lightAct(e); return; }      // sent by gamepad.js: show it as an arcade action
+    if (W && W.pad < 0 && e.type === 'keydown' && !e.repeat) {
+      e.preventDefault();
+      if (!W.wait) { var c = e.code || e.key; capture(c, null, c); }
+      return;
+    }
+    if (W && e.type === 'keyup') W.wait = false;
     if (e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) e.preventDefault();
     if (e.repeat) return;
     keySeen[e.code || e.key] = 1;
@@ -181,6 +350,7 @@
     });
     Object.keys(built).forEach(function (k) { if (!live[k]) { built[k].el.remove(); delete built[k]; } });
     setStatus(list);
+    wizardPoll();
     requestAnimationFrame(tick);
   }
   addEventListener('gamepadconnected', function (e) { addLine('event gamepadconnected: ' + e.gamepad.id); });

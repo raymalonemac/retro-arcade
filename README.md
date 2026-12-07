@@ -22,6 +22,23 @@ All games use the same arcade keys:
 - `1`: start
 - `Esc`: leave full screen
 
+### With a game controller
+
+Connect a controller over Bluetooth (or USB) and press any button. Controllers with the standard layout work right away:
+
+| Controller | Arcade action |
+|------------|---------------|
+| D-pad or left stick | Arrows |
+| A / Cross, X / Square | Fire (`Space`) |
+| B / Circle, Y / Triangle, RB / R1 | Bomb, smart bomb or boost (`X`) |
+| Start / Options | Coin + start (`5` then `1`) |
+| Select / Share | Coin (`5`) |
+| LB / L1 | Music (`M`) |
+
+Any other controller: open [controller.html](controller.html), check that the browser sees it, and tap **Set up buttons**. Controllers that act as a keyboard can be set up there too. The setup is saved in that browser and used by every game. All of this lives in `shared/gamepad.js`, which turns controller presses into the arcade keys above, so the games themselves don't change.
+
+On iPhone and iPad, every browser (Safari, Chrome…) only sees controllers Apple supports: Xbox, PlayStation, Switch Pro and MFi. Cheap controllers that move a pointer on the screen in their iOS mode can't be used.
+
 ### On a phone or tablet
 
 Tap the game to play (it goes full screen). Then:
