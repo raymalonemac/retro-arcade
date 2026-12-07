@@ -35,7 +35,7 @@ Connect a controller over Bluetooth (or USB) and press any button. Controllers w
 | Select / Share | Coin (`5`) |
 | LB / L1 | Music (`M`) |
 
-Any other controller: open [controller.html](controller.html), check that the browser sees it, and tap **Set up buttons**. Controllers that act as a keyboard can be set up there too. The setup is saved in that browser and used by every game. All of this lives in `shared/gamepad.js`, which turns controller presses into the arcade keys above, so the games themselves don't change.
+Any other controller: open [controller.html](controller.html), check that the browser sees it, and plug cables from its buttons (left) to the arcade actions (right), or tap an action and press the button. Controllers that act as a keyboard can be set up there too. The setup is saved in that browser and used by every game. All of this lives in `shared/gamepad.js`, which turns controller presses into the arcade keys above, so the games themselves don't change.
 
 On iPhone and iPad, every browser (Safari, Chrome…) only sees controllers Apple supports: Xbox, PlayStation, Switch Pro and MFi. Cheap controllers that move a pointer on the screen in their iOS mode can't be used.
 

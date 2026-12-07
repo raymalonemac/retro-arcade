@@ -65,6 +65,32 @@
   .act.on { color: #fff; background: var(--teal); box-shadow: inset 3px 3px 7px rgba(0,0,0,0.2); }
   button.primary { color: var(--accent); }
 
+  /* patch bay: controller inputs on the left, arcade actions on the right, cables between */
+  .patch { position: relative; display: grid; grid-template-columns: minmax(104px, 170px) 1fr minmax(118px, 180px); margin: 6px 0 4px; user-select: none; -webkit-user-select: none; }
+  .pcol { display: flex; flex-direction: column; gap: 6px; position: relative; z-index: 2; }
+  .pin { grid-column: 1; grid-row: 1; }
+  .pout { grid-column: 3; grid-row: 1; justify-content: space-around; }
+  .jrow { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 4px 10px; border-radius: 12px; cursor: grab; touch-action: none; transition: background 0.08s; }
+  .pin .jrow { justify-content: space-between; }
+  .jrow .lbl { font-size: 13px; font-weight: 800; color: var(--ink); line-height: 1.2; }
+  .jrow .lbl i { display: block; font-style: normal; font-size: 10px; font-weight: 600; color: var(--dim); letter-spacing: 0.04em; }
+  .jack { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+          box-shadow: inset 3px 3px 5px var(--lo), inset -3px -3px 5px var(--hi); }
+  .jack::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--lo); transition: background 0.08s, transform 0.08s; }
+  .jrow.wired .jack::after { background: var(--c); }
+  .jrow.on { background: rgba(91,108,255,0.10); }
+  .jrow.on .jack::after { background: var(--c, var(--accent)); transform: scale(1.35); }
+  .pout .jrow.on .lbl { color: var(--c); }
+  .jrow.armed { box-shadow: 0 0 0 2px var(--c) inset; animation: arm 0.9s ease-in-out infinite; }
+  @keyframes arm { 50% { background: rgba(91,108,255,0.08); } }
+  .cables { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; overflow: visible; pointer-events: none; }
+  .cables .hit { stroke: transparent; stroke-width: 18; fill: none; pointer-events: stroke; cursor: pointer; }
+  .cables .sh { stroke: rgba(43,50,69,0.16); stroke-width: 6; fill: none; transform: translate(1.5px, 3px); }
+  .cables .w { stroke-width: 4; fill: none; stroke-linecap: round; opacity: 0.8; transition: stroke-width 0.08s, opacity 0.08s; }
+  .cables .lit .w { stroke-width: 6.5; opacity: 1; }
+  .cables .tmp { stroke-dasharray: 2 8; }
+  .phelp { font-size: 13px; color: var(--dim); line-height: 1.6; margin: 0 0 14px; }
+
   #wiz { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; padding: 22px; background: rgba(231,235,241,0.82); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
   #wiz.open { display: flex; }
   #wiz .box { width: min(440px, 100%); padding: 30px 28px; text-align: center; }
@@ -169,33 +195,187 @@
     var std = p.mapping === 'standard';
     var html = '<section class="panel raised" id="pad' + p.index + '"><h2>Controller ' + (p.index + 1) + '</h2>' +
       '<div class="meta"><b>' + esc(p.id) + '</b><br>Layout: ' + (std ? 'standard (works out of the box)' : 'not standard (needs a remap)') +
-      ' · ' + p.buttons.length + ' buttons · ' + p.axes.length + ' axes</div><div class="using"></div><div class="btns">';
-    for (var i = 0; i < p.buttons.length; i++)
-      html += '<div class="b inset" data-b="' + i + '">B' + i + (std && STD[i] ? '<i>' + STD[i] + '</i>' : '') + '</div>';
-    html += '</div><div class="axes">';
+      ' · ' + p.buttons.length + ' buttons · ' + p.axes.length + ' axes</div><div class="using"></div>' +
+      '<p class="phelp">Drag a cable from a controller input (left) to what the games need (right). Pull a cable out of its input to unplug it, or tap it. ' +
+      'Quicker: tap an action on the right, then press the button on your controller.</p><div class="patch"></div><div class="axes">';
     for (var j = 0; j < p.axes.length; j++)
       html += '<div class="ax"><span>' + (std && AX[j] ? AX[j] : 'A' + j) + '</span><div class="track inset"><div class="knob"></div></div><span class="n">0.00</span></div>';
-    html += '</div><div class="row"><button class="raised primary" data-setup="' + p.index + '">Set up buttons</button>' +
-      '<button class="raised" data-reset="' + p.index + '">Reset</button></div></section>';
+    html += '</div><div class="row"><button class="raised primary" data-setup="' + p.index + '">Guided setup</button>' +
+      '<button class="raised" data-clear="' + p.index + '">Unplug all</button>' +
+      '<button class="raised" data-reset="' + p.index + '">Reset to default</button></div></section>';
     padsEl.insertAdjacentHTML('beforeend', html);
     var el = document.getElementById('pad' + p.index);
     showUsing(el, p);
-    built[p.index] = { id: p.id, el: el, b: el.querySelectorAll('.b'), k: el.querySelectorAll('.knob'), n: el.querySelectorAll('.ax .n'), prev: [] };
+    built[p.index] = { id: p.id, el: el, k: el.querySelectorAll('.knob'), n: el.querySelectorAll('.ax .n'), prev: [],
+                       patch: makePatch(el.querySelector('.patch'), p, function () { showUsing(el, p); }) };
     if (!seen[p.id]) { seen[p.id] = 1; addLine('GAMEPAD connected: ' + p.id + ' | mapping=' + (p.mapping || 'none') + ' | ' + p.buttons.length + 'b ' + p.axes.length + 'a'); }
+  }
+
+  /* ---------- patch bay ---------- */
+  var COLORS = ['#5b6cff', '#14b8a6', '#06b6d4', '#8b5cf6', '#0ea5e9', '#10b981', '#6366f1', '#0891b2', '#a855f7', '#2dd4bf'];
+  var STICK = [['Stick left', 'Stick right'], ['Stick up', 'Stick down'], ['R-stick left', 'R-stick right'], ['R-stick up', 'R-stick down']];
+  var NS = 'http://www.w3.org/2000/svg';
+  function colorOf(a) { return COLORS[ArcadePad.ORDER.indexOf(a) % COLORS.length]; }
+  function keyOf(b) { return b.t === 'b' ? 'b' + b.i : 'a' + b.i + (b.d > 0 ? '+' : '-'); }
+
+  function makePatch(host, p, changed) {
+    var std = p.mapping === 'standard', rest = p.axes.map(function (v) { return Math.abs(v) > 0.8 ? Math.round(v) : 0; });
+    var inputs = [], rows = {}, outs = {}, binds = [], wasOn = {}, armed = null, drag = null;
+    p.buttons.forEach(function (_, i) { inputs.push({ k: 'b' + i, t: 'b', i: i, label: 'B' + i, sub: std && STD[i] ? STD[i] : '' }); });
+    p.axes.forEach(function (_, j) {
+      [-1, 1].forEach(function (d) {
+        inputs.push({ k: 'a' + j + (d > 0 ? '+' : '-'), t: 'a', i: j, d: d, label: 'A' + j + (d > 0 ? ' +' : ' −'),
+                      sub: std && STICK[j] ? STICK[j][d > 0 ? 1 : 0] : '' });
+      });
+    });
+    var byKey = {}; inputs.forEach(function (x) { byKey[x.k] = x; });
+
+    var pin = document.createElement('div'); pin.className = 'pcol pin';
+    var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'cables');
+    var pout = document.createElement('div'); pout.className = 'pcol pout';
+    inputs.forEach(function (x) {
+      var r = document.createElement('div'); r.className = 'jrow inset'; r.dataset.k = x.k;
+      r.innerHTML = '<span class="lbl">' + x.label + (x.sub ? '<i>' + esc(x.sub) + '</i>' : '') + '</span><span class="jack"></span>';
+      pin.appendChild(r); rows[x.k] = r;
+    });
+    ArcadePad.ORDER.forEach(function (a) {
+      var r = document.createElement('div'); r.className = 'jrow inset'; r.dataset.a = a; r.style.setProperty('--c', colorOf(a));
+      r.innerHTML = '<span class="jack"></span><span class="lbl">' + ArcadePad.ACTIONS[a].label + '</span>';
+      pout.appendChild(r); outs[a] = r;
+    });
+    host.appendChild(pin); host.appendChild(svg); host.appendChild(pout);
+
+    function load(pp) { binds = ArcadePad.bindsFor(pp).filter(function (b) { return byKey[keyOf(b)] && ArcadePad.ACTIONS[b.a]; }).map(function (b) { return Object.assign({}, b); }); }
+    function save() { ArcadePad.savePad(p.id, binds.map(function (b) { return Object.assign({}, b); })); changed(); }
+
+    function connect(k, a) {
+      var x = byKey[k];
+      binds = binds.filter(function (b) { return keyOf(b) !== k; });
+      binds.push(x.t === 'b' ? { t: 'b', i: x.i, a: a } : { t: 'a', i: x.i, d: x.d, th: +(rest[x.i] + x.d * 0.5).toFixed(2), a: a });
+      save(); draw();
+      addLine('Cable: ' + x.label + ' → ' + ArcadePad.ACTIONS[a].label);
+    }
+    function unplug(k) {
+      var n = binds.length; binds = binds.filter(function (b) { return keyOf(b) !== k; });
+      if (binds.length !== n) { save(); draw(); addLine('Unplugged ' + byKey[k].label); }
+    }
+
+    function pt(el, side) {
+      var j = el.querySelector('.jack').getBoundingClientRect(), h = host.getBoundingClientRect();
+      return { x: j.left - h.left + j.width / 2, y: j.top - h.top + j.height / 2 };
+    }
+    function curve(a, b) {
+      var dx = Math.max(40, Math.abs(b.x - a.x) * 0.45), sag = 26 + Math.abs(b.y - a.y) * 0.12;
+      return 'M' + a.x + ' ' + a.y + ' C' + (a.x + dx) + ' ' + (a.y + sag) + ' ' + (b.x - dx) + ' ' + (b.y + sag) + ' ' + b.x + ' ' + b.y;
+    }
+    function path(cls, d, color) { var e = document.createElementNS(NS, 'path'); e.setAttribute('class', cls); e.setAttribute('d', d); if (color) e.setAttribute('stroke', color); return e; }
+    function draw() {
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      Object.keys(rows).forEach(function (k) { rows[k].classList.remove('wired'); rows[k].style.removeProperty('--c'); });
+      Object.keys(outs).forEach(function (a) { outs[a].classList.remove('wired'); });
+      binds.forEach(function (b) {
+        var k = keyOf(b), c = colorOf(b.a), d = curve(pt(rows[k]), pt(outs[b.a]));
+        var g = document.createElementNS(NS, 'g'); g.dataset.k = k;
+        g.appendChild(path('sh', d)); g.appendChild(path('w', d, c));
+        var hit = path('hit', d); hit.dataset.k = k; g.appendChild(hit);
+        svg.appendChild(g);
+        rows[k].classList.add('wired'); rows[k].style.setProperty('--c', c); outs[b.a].classList.add('wired');
+      });
+      if (drag && drag.moved) {
+        var tmp = drag.fromIn ? curve(drag.a, drag.p) : curve(drag.p, drag.a);
+        svg.appendChild(path('w tmp', tmp, drag.color));
+      }
+      wasOn = {};                              // re-apply the lights on the next update
+    }
+
+    function rowAt(x, y) {
+      var el = document.elementFromPoint(x, y);
+      return el && el.closest ? el.closest('.jrow') : null;
+    }
+    function local(e) { var h = host.getBoundingClientRect(); return { x: e.clientX - h.left, y: e.clientY - h.top }; }
+    function disarm() { if (armed) { outs[armed].classList.remove('armed'); armed = null; } }
+
+    host.addEventListener('pointerdown', function (e) {
+      var hit = e.target.getAttribute && e.target.getAttribute('class') === 'hit' ? e.target : null;
+      if (hit) { unplug(hit.dataset.k); e.preventDefault(); return; }
+      var r = e.target.closest('.jrow'); if (!r || !host.contains(r)) return;
+      e.preventDefault();
+      var fromIn = !!r.dataset.k, k = r.dataset.k, a = r.dataset.a;
+      if (fromIn) {                            // picking up a plugged cable carries it along
+        var cur = binds.filter(function (b) { return keyOf(b) === k; })[0];
+        drag = { fromIn: true, k: k, a: pt(r), p: local(e), color: cur ? colorOf(cur.a) : '#7b8499', carried: cur ? cur.a : null, moved: false, sx: e.clientX, sy: e.clientY };
+      } else {
+        drag = { fromIn: false, act: a, a: pt(r), p: local(e), color: colorOf(a), moved: false, sx: e.clientX, sy: e.clientY };
+      }
+      try { host.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    host.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.moved = true;
+      if (!drag.moved) return;
+      drag.p = local(e);
+      if (drag.fromIn && drag.carried && !drag.lifted) { drag.lifted = true; binds = binds.filter(function (b) { return keyOf(b) !== drag.k; }); }
+      draw();
+    });
+    function end(e) {
+      if (!drag) return;
+      var d = drag; drag = null;
+      if (!d.moved) {                          // a tap
+        if (!d.fromIn) { var was = armed; disarm(); if (was !== d.act) { armed = d.act; outs[armed].classList.add('armed'); } }
+        draw(); return;
+      }
+      var r = e && e.type === 'pointerup' ? rowAt(e.clientX, e.clientY) : null;
+      if (d.fromIn) {
+        if (r && r.dataset.a) connect(d.k, r.dataset.a);
+        else if (d.carried) { binds = binds.filter(function (b) { return keyOf(b) !== d.k; }); save(); draw(); addLine('Unplugged ' + byKey[d.k].label); }
+        else draw();
+      } else {
+        if (r && r.dataset.k) connect(r.dataset.k, d.act); else draw();
+      }
+    }
+    host.addEventListener('pointerup', end);
+    host.addEventListener('pointercancel', end);
+    if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe(host);
+    addEventListener('resize', draw);
+
+    load(p); requestAnimationFrame(draw);
+
+    return {
+      reload: function (pp) { load(pp || p); draw(); },
+      update: function (pp) {
+        var lit = {};
+        inputs.forEach(function (x) {
+          var on = x.t === 'b' ? ArcadePad.active({ t: 'b', i: x.i }, pp)
+                               : ArcadePad.active({ t: 'a', i: x.i, d: x.d, th: rest[x.i] + x.d * 0.5 }, pp);
+          if (on) lit[x.k] = 1;
+          if (on !== !!wasOn[x.k]) {
+            rows[x.k].classList.toggle('on', on);
+            var g = svg.querySelector('g[data-k="' + x.k + '"]'); if (g) g.classList.toggle('lit', on);
+            if (on && armed) { var a = armed; disarm(); connect(x.k, a); return; }
+          }
+        });
+        var actOn = {};
+        binds.forEach(function (b) { if (lit[keyOf(b)]) actOn[b.a] = 1; });
+        Object.keys(outs).forEach(function (a) { outs[a].classList.toggle('on', !!actOn[a]); });
+        wasOn = lit;
+      }
+    };
   }
 
   function showUsing(el, p) {
     var u = el.querySelector('.using'), mine = ArcadePad.hasSetup(p.id), std = p.mapping === 'standard';
     u.className = 'using' + (!mine && !std ? ' guess' : '');
     u.innerHTML = 'Using: <b>' + (mine ? 'your setup' : std ? 'standard buttons' : 'a best guess') + '</b>' +
-      (!mine && !std ? ' · tap Set up buttons so every game gets the right ones' : '');
+      (!mine && !std ? ' · plug the cables below so every game gets the right buttons' : '');
   }
   padsEl.addEventListener('click', function (e) {
     var t = e.target.closest('button'); if (!t) return;
-    var list = ArcadePad.pads(), i = +(t.dataset.setup || t.dataset.reset);
+    var list = ArcadePad.pads(), i = +(t.dataset.setup || t.dataset.reset || t.dataset.clear);
     var p = list.filter(function (x) { return x.index === i; })[0]; if (!p) return;
-    if (t.dataset.setup !== undefined) startWizard(p);
-    else { ArcadePad.resetPad(p.id); showUsing(built[p.index].el, p); addLine('Setup cleared for ' + p.id); }
+    if (t.dataset.setup !== undefined) return startWizard(p);
+    if (t.dataset.clear !== undefined) { ArcadePad.savePad(p.id, []); addLine('All cables unplugged for ' + p.id); }
+    else { ArcadePad.resetPad(p.id); addLine('Back to default for ' + p.id); }
+    built[p.index].patch.reload(p); showUsing(built[p.index].el, p);
   });
 
   /* ---------- live arcade actions ---------- */
@@ -258,7 +438,7 @@
         }
         ArcadePad.savePad(W.id, list);
         addLine('Setup saved for ' + W.id + ' (' + W.binds.length + ' buttons)');
-        Object.keys(built).forEach(function (k) { if (built[k].id === W.id && p) showUsing(built[k].el, p); });
+        Object.keys(built).forEach(function (k) { if (built[k].id === W.id && p) { built[k].patch.reload(p); showUsing(built[k].el, p); } });
       } else {
         ArcadePad.saveKeys(W.keys);
         addLine('Key setup saved (' + Object.keys(W.keys).length + ' keys)');
@@ -337,7 +517,6 @@
       for (var i = 0; i < p.buttons.length; i++) {
         var on = p.buttons[i].pressed || p.buttons[i].value > 0.5;
         if (on !== !!B.prev[i]) {
-          B.b[i].classList.toggle('on', on);
           if (on) addLine('PAD ' + (p.index + 1) + ' button B' + i + (p.mapping === 'standard' && STD[i] ? ' (' + STD[i] + ')' : ''));
           B.prev[i] = on;
         }
@@ -347,6 +526,7 @@
         B.k[j].style.left = ((v + 1) * 50) + '%';
         B.n[j].textContent = v.toFixed(2);
       }
+      B.patch.update(p);
     });
     Object.keys(built).forEach(function (k) { if (!live[k]) { built[k].el.remove(); delete built[k]; } });
     setStatus(list);
